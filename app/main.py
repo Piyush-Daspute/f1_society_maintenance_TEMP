@@ -94,11 +94,16 @@ def login(d: Login):
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 def rates_list(c):
-    return [dict(r) for r in c.execute("SELECT * FROM rates ORDER BY effective_from")]
+    rows = c.execute("SELECT * FROM rates ORDER BY effective_from").fetchall()
+    return [dict(r) for r in rows]
 
 
 def flat_state(c, flat, rates, now):
-    pays = [dict(p) for p in c.execute("SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?", (flat["id"],))]
+    rows = c.execute(
+        "SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?",
+        (flat["id"],),
+    ).fetchall()
+    pays = [dict(p) for p in rows]
     return ledger.simulate(dict(flat), pays, rates, now)
 
 
@@ -112,7 +117,8 @@ def dashboard(c=Depends(conn_dep), _=Depends(auth)):
     now, rates = today(), rates_list(c)
     cur = now.strftime("%Y-%m")
     out, expected, paid_n = [], 0.0, 0
-    for f in c.execute("SELECT * FROM flats ORDER BY flat_number"):
+    flats = c.execute("SELECT * FROM flats ORDER BY flat_number").fetchall()
+    for f in flats:
         s = flat_state(c, f, rates, now)
         st = s.get("status", "unpaid")
         paid_n += st == "paid"
@@ -140,7 +146,11 @@ def flat_detail(flat_id: int, c=Depends(conn_dep), _=Depends(auth)):
         raise HTTPException(404, "Flat not found")
     now = today()
     s = flat_state(c, f, rates_list(c), now)
-    pays = [payment_row(p) for p in c.execute("SELECT * FROM payments WHERE flat_id=? ORDER BY payment_date DESC, id DESC", (flat_id,))]
+    payments = c.execute(
+        "SELECT * FROM payments WHERE flat_id=? ORDER BY payment_date DESC, id DESC",
+        (flat_id,),
+    ).fetchall()
+    pays = [payment_row(p) for p in payments]
     return {"flat": {"id": f["id"], "flat_number": f["flat_number"], "floor": f["floor"], "owner_name": f["owner_name"],
                      "email": f["email"], "phone": f["phone"], "is_rented": bool(f["is_rented"])},
             "state": public_state(s), "month": label(s["cur"]), "today": now.isoformat(), "start": ledger.START + "-01",
@@ -241,7 +251,11 @@ def pay(flat_id: int, d: PayIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depe
             (flat_id, pdate.isoformat(), amount, d.method, d.reference.strip(), d.notes.strip()),
         )
         pid = cur.fetchone()[0]
-        pays = [dict(p) for p in c.execute("SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?", (flat_id,))]
+        payment_rows = c.execute(
+            "SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?",
+            (flat_id,),
+        ).fetchall()
+        pays = [dict(p) for p in payment_rows]
         s = ledger.simulate(dict(f), pays, rates, now)
         waived = 0.0
         if d.interest_to_charge is not None:
