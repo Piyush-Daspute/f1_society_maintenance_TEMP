@@ -1,49 +1,53 @@
-"""Sending email over SMTP. Settings live in the database (editable in the UI);
-the old .env values are only used as fallback defaults."""
+"""Send receipt email through Resend's HTTPS API."""
+import base64
 import os
-import smtplib
-import ssl
-from email.message import EmailMessage
-from email.utils import formataddr
+
+import requests
 
 from app.db import get_setting
+
+RESEND_URL = "https://api.resend.com/emails"
 
 
 def get_cfg(conn):
     return {
-        "sender": get_setting(conn, "smtp_sender", os.getenv("SMTP_SENDER_MAIL", "")).strip(),
-        "password": get_setting(conn, "smtp_password", os.getenv("SMTP_APP_KEY", "")),
-        "server": get_setting(conn, "smtp_server", os.getenv("SMTP_SERVER", "smtp.gmail.com")).strip(),
-        "port": int(get_setting(conn, "smtp_port", os.getenv("SMTP_PORT", "465")) or 465),
-        "sender_name": get_setting(conn, "sender_name", os.getenv("SOCIETY_NAME", "Srinidhi Society")).strip(),
+        "sender": get_setting(conn, "resend_sender", os.environ.get("RESEND_FROM_EMAIL", "")).strip(),
+        "sender_name": get_setting(
+            conn, "sender_name", os.environ.get("SOCIETY_NAME", "Srinidhi Society")
+        ).strip(),
+        "api_key_set": bool(os.environ.get("RESEND_API_KEY", "").strip()),
     }
 
 
 def send(cfg, to, subject, body, pdf=None, filename="receipt.pdf"):
-    if not (cfg["sender"] and cfg["password"]):
-        raise RuntimeError("Sender email is not set up yet (open Settings).")
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = formataddr((cfg["sender_name"], cfg["sender"]))
-    msg["To"] = to
-    msg.set_content(body)
+    api_key = os.environ.get("RESEND_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("RESEND_API_KEY is not configured.")
+    if not cfg["sender"]:
+        raise RuntimeError("Receipt sender email is not configured.")
+
+    payload = {
+        "from": f"{cfg['sender_name']} <{cfg['sender']}>",
+        "to": [to],
+        "subject": subject,
+        "text": body,
+    }
     if pdf:
-        msg.add_attachment(pdf, maintype="application", subtype="pdf", filename=filename)
-    ctx = ssl.create_default_context()
+        payload["attachments"] = [{
+            "filename": filename,
+            "content": base64.b64encode(pdf).decode("ascii"),
+        }]
+
     try:
-        if cfg["port"] == 465:
-            with smtplib.SMTP_SSL(cfg["server"], cfg["port"], context=ctx, timeout=30) as s:
-                s.login(cfg["sender"], cfg["password"])
-                s.send_message(msg)
-        else:
-            with smtplib.SMTP(cfg["server"], cfg["port"], timeout=30) as s:
-                s.ehlo()
-                if s.has_extn("starttls"):
-                    s.starttls(context=ctx)
-                    s.ehlo()
-                s.login(cfg["sender"], cfg["password"])
-                s.send_message(msg)
-    except smtplib.SMTPAuthenticationError:
-        raise RuntimeError("Login rejected by the mail server. For Gmail, use an App Password (not your normal password).")
-    except (smtplib.SMTPException, OSError) as e:
-        raise RuntimeError(f"Could not send: {e}")
+        response = requests.post(
+            RESEND_URL,
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json=payload,
+            timeout=30,
+        )
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        detail = ""
+        if getattr(exc, "response", None) is not None:
+            detail = f" ({exc.response.text[:300]})"
+        raise RuntimeError(f"Could not send email through Resend{detail}") from exc
