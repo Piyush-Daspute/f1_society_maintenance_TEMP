@@ -1,0 +1,23 @@
+# Python cache & compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+venv/
+.venv/
+
+# Environment variables (keeps .env.example tracked!)
+.env
+
+# Local SQLite database (uncomment if you don't want to push local data)
+# society.db
+# *.db
+
+# Sample/personal local files (optional - remove if needed in repo)
+F1 Bill copy.jpeg
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/

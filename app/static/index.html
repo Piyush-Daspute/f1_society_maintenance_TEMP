@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Society Maintenance</title>
+<style>
+:root{
+  --bg:#eceee9; --ink:#1f2a27; --muted:#66726d; --card:#fbfbf8; --line:#d5dad4;
+  --paid:#2f7d5b; --paid-bg:#dcefe4; --part:#b7791f; --part-bg:#f8ebcd; --due:#4d5a55; --due-bg:#f3f4f0;
+  --late:#b4372f; --accent:#1f4d43; --accent-ink:#fff;
+  --paper:#fbf6e9; --paper2:#f6efdc; --rule:#e6dcc0; --spine:rgba(80,60,20,.22);
+  --shadow:0 18px 50px rgba(20,30,25,.28);
+  --serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#131917; --ink:#e7ece8; --muted:#97a39d; --card:#1b2320; --line:#2c3732;
+  --paid:#5cc39a; --paid-bg:#17382c; --part:#e2b04a; --part-bg:#3d3216; --due:#aab5af; --due-bg:#1b2320;
+  --late:#ff8a80; --accent:#5cc39a; --accent-ink:#0d1a15;
+  --paper:#26231b; --paper2:#2d2a20; --rule:#3d3827; --spine:rgba(0,0,0,.5);
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.4}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ── top bar ── */
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px clamp(14px,3vw,32px)}
+header h1{font-family:var(--serif);font-size:1.5rem;margin:0;font-weight:700}
+header .month{color:var(--muted);font-size:.95rem}
+.grow{flex:1}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.88rem}
+.chip b{font-variant-numeric:tabular-nums}
+.iconbtn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px}
+.iconbtn:hover{border-color:var(--accent)}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:0 clamp(14px,3vw,32px)}
+.bar i{display:block;height:100%;background:var(--paid);transition:width .4s}
+
+/* ── legend + grid ── */
+.legend{display:flex;flex-wrap:wrap;gap:16px;padding:14px clamp(14px,3vw,32px) 4px;color:var(--muted);font-size:.85rem}
+.legend span{display:flex;align-items:center;gap:6px}
+.dot{width:12px;height:12px;border-radius:4px;display:inline-block;border:2px solid}
+.dot.paid{background:var(--paid-bg);border-color:var(--paid)}
+.dot.partial{background:var(--part-bg);border-color:var(--part)}
+.dot.unpaid{background:var(--due-bg);border-color:var(--due)}
+.dot.late{border-color:var(--late);background:transparent;border-radius:50%}
+main{padding:10px clamp(14px,3vw,32px) 40px;max-width:980px;margin:0 auto}
+.floor{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:stretch;margin-bottom:10px}
+.floor .lab{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{position:relative;text-align:left;border:2px solid var(--line);border-radius:14px;padding:10px 12px 10px;background:var(--card);min-height:92px;
+  display:flex;flex-direction:column;gap:2px;transition:transform .12s,box-shadow .12s}
+.tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.12)}
+.tile .no{font-family:var(--serif);font-size:1.45rem;font-weight:700;line-height:1.1}
+.tile .own{font-size:.78rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .st{margin-top:auto;font-size:.8rem;font-weight:600;display:flex;align-items:center;gap:6px}
+.tile.paid{background:var(--paid-bg);border-color:var(--paid)} .tile.paid .st{color:var(--paid)}
+.tile.partial{background:var(--part-bg);border-color:var(--part)} .tile.partial .st{color:var(--part)}
+.tile.unpaid{background:var(--due-bg);border-color:var(--line)} .tile.unpaid .st{color:var(--due)}
+.tile.late{border-color:var(--late)}
+.tile .late-badge{position:absolute;top:8px;right:8px;background:var(--late);color:#fff;border-radius:999px;font-size:.68rem;padding:2px 7px;font-weight:700}
+.tile .rent{position:absolute;top:9px;right:9px;font-size:.66rem;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:0 5px}
+.tile.late .rent{top:30px}
+.notice{margin:20px auto;max-width:560px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:center}
+
+/* ── login ── */
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+#login form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px;width:min(360px,100%);box-shadow:var(--shadow)}
+#login h1{font-family:var(--serif);margin:0 0 4px}
+label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 4px}
+input[type=text],input[type=password],input[type=email],input[type=number],input[type=date],select,textarea{
+  width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
+.paper input[type=text],.paper input[type=email],.paper input[type=number],.paper input[type=date],.paper select,.paper textarea{background:rgba(255,255,255,.5);border-color:var(--rule)}
+@media (prefers-color-scheme:dark){.paper input[type=text],.paper input[type=email],.paper input[type=number],.paper input[type=date],.paper select,.paper textarea{background:rgba(0,0,0,.25)}}
+.btn{border:0;border-radius:10px;padding:10px 16px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:5px 10px;font-size:.8rem;border-radius:8px}
+.err{color:var(--late);font-size:.85rem;margin-top:8px;min-height:1.1em}
+.ok{color:var(--paid);font-size:.85rem}
+
+/* ── modal + book ── */
+.overlay{position:fixed;inset:0;background:rgba(10,16,13,.62);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;overflow:auto}
+.book{position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(1060px,100%);height:min(760px,92vh);background:var(--paper);
+  border-radius:8px 14px 14px 8px;box-shadow:var(--shadow);border:1px solid var(--rule);font-family:var(--sans)}
+.book::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:46px;transform:translateX(-50%);z-index:2;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--spine) 48%,var(--spine) 52%,transparent)}
+.page{position:relative;padding:26px 30px 24px;overflow-y:auto;display:flex;flex-direction:column;min-height:0}
+.page.left{padding-right:38px;background:linear-gradient(90deg,var(--paper),var(--paper2));border-radius:8px 0 0 8px}
+.page.right{padding-left:38px;background:linear-gradient(270deg,var(--paper),var(--paper2));border-radius:0 14px 14px 0}
+.paper h2{font-family:var(--serif);margin:0;font-size:1.7rem}
+.paper h3{font-family:var(--serif);margin:0 0 8px;font-size:1.05rem;letter-spacing:.01em;display:flex;align-items:center;justify-content:space-between}
+.sub{color:var(--muted);font-size:.85rem;margin:2px 0 14px}
+.x{position:absolute;top:10px;right:12px;z-index:5;border:0;background:rgba(0,0,0,.08);width:32px;height:32px;border-radius:50%;font-size:1.1rem;line-height:1}
+.pill{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px;vertical-align:middle;margin-left:8px;font-family:var(--sans)}
+.pill.paid{background:var(--paid-bg);color:var(--paid)} .pill.partial{background:var(--part-bg);color:var(--part)} .pill.unpaid{background:var(--due-bg);color:var(--due);border:1px solid var(--line)}
+.dues{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:8px 0;margin-bottom:10px}
+.dues div{display:flex;justify-content:space-between;padding:3px 0;font-variant-numeric:tabular-nums}
+.dues .tot{font-weight:700;font-size:1.05rem;border-top:1px dashed var(--rule);margin-top:4px;padding-top:7px}
+.dues .late{color:var(--late)}
+.note{font-size:.78rem;color:var(--muted);margin-top:4px}
+.interest{background:rgba(180,55,47,.07);border:1px dashed var(--late);border-radius:10px;padding:10px 12px;margin:6px 0 2px}
+.interest.none{background:transparent;border-color:var(--rule)}
+.interest label{font-size:.8rem;font-weight:700;display:block;margin-bottom:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:8px 2px;font-size:.82rem;border-right:1px solid var(--rule)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.success{background:var(--paid-bg);border:1px solid var(--paid);border-radius:10px;padding:10px 12px;margin:0 0 4px;font-size:.88rem}
+.success.bad{background:rgba(180,55,47,.08);border-color:var(--late)}
+.split{display:flex;flex-direction:column;gap:14px;min-height:0;flex:1}
+.owner{border-bottom:1px solid var(--rule);padding-bottom:14px}
+.history{flex:1;min-height:120px;display:flex;flex-direction:column}
+.hlist{overflow-y:auto;flex:1;padding-right:4px}
+.h{border-bottom:1px dashed var(--rule);padding:9px 0;font-size:.86rem}
+.h .top{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-variant-numeric:tabular-nums}
+.h .meta{color:var(--muted);font-size:.78rem;margin-top:2px}
+.h .acts{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.em{font-size:.72rem;padding:1px 8px;border-radius:999px;border:1px solid var(--rule)}
+.em.sent{color:var(--paid);border-color:var(--paid)} .em.failed{color:var(--late);border-color:var(--late)} .em.pending{color:var(--part);border-color:var(--part)}
+.empty{color:var(--muted);text-align:center;padding:26px 8px;font-size:.88rem}
+.check{display:flex;align-items:center;gap:8px;font-size:.85rem;margin-top:10px}
+.check input{width:auto}
+
+/* ── settings ── */
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:16px;width:min(620px,100%);box-shadow:var(--shadow);padding:24px 26px;position:relative;max-height:94vh;overflow:auto}
+.sheet h2{font-family:var(--serif);margin:0 0 2px}
+.sheet section{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+.sheet h3{margin:0 0 6px;font-size:1rem}
+.sheet .x{background:var(--due-bg)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.sliderline{display:flex;align-items:center;gap:12px}
+.sliderline output{min-width:64px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10px}
+.radio{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:.88rem}
+.radio label{display:flex;gap:6px;align-items:center}
+.radio input{width:auto}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;font-size:.88rem;box-shadow:var(--shadow)}
+
+@media (max-width:820px){
+  .book{grid-template-columns:1fr;height:auto;max-height:none;border-radius:12px}
+  .book::before{display:none}
+  .page,.page.left,.page.right{padding:22px 18px;border-radius:0;overflow:visible}
+  .page.right{border-top:2px solid var(--rule)}
+  .history{min-height:0}.hlist{max-height:none;overflow:visible}
+  .overlay{align-items:flex-start}
+  .floor{grid-template-columns:1fr}.floor .lab{display:none}
+  .row{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="hidden">
+  <form id="loginForm">
+    <h1>Society Maintenance</h1>
+    <div class="sub">Sign in to continue</div>
+    <label class="f" for="u">Username</label><input id="u" type="text" autocomplete="username" required>
+    <label class="f" for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="btn" style="width:100%;margin-top:8px">Sign in</button>
+  </form>
+</div>
+
+<!-- DASHBOARD -->
+<div id="app" class="hidden">
+  <header>
+    <div><h1 id="society">Society</h1><div class="month" id="month"></div></div>
+    <div class="grow"></div>
+    <span class="chip" id="chipPaid"></span>
+    <span class="chip" id="chipCollected"></span>
+    <button class="iconbtn" id="openSettings" aria-label="Settings">⚙ Settings</button>
+    <button class="iconbtn" id="logout">Sign out</button>
+  </header>
+  <div class="bar" aria-hidden="true"><i id="barfill" style="width:0"></i></div>
+  <div class="legend">
+    <span><i class="dot paid"></i>Paid this month</span>
+    <span><i class="dot partial"></i>Part paid</span>
+    <span><i class="dot unpaid"></i>Not paid yet</span>
+    <span><i class="dot late"></i>Has earlier dues</span>
+  </div>
+  <main id="grid"></main>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN', {minimumFractionDigits: 0, maximumFractionDigits: 2});
+const METHOD = {upi: 'UPI', cash: 'Cash', bank_transfer: 'Bank transfer', cheque: 'Cheque'};
+const fdate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'});
+let token = localStorage.getItem('token') || '';
+let pollTimer = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch('/api' + path, {
+    method: opts.method || 'GET',
+    headers: {'Content-Type': 'application/json', ...(token ? {Authorization: 'Bearer ' + token} : {})},
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (r.status === 401 && path !== '/login') { showLogin(); throw new Error('Please sign in again'); }
+  if (!r.ok) {
+    let msg = 'Something went wrong';
+    try { const j = await r.json(); msg = typeof j.detail === 'string' ? j.detail : 'Please check the form'; } catch (e) {}
+    throw new Error(msg);
+  }
+  return r;
+}
+const getJSON = async (p, o) => (await api(p, o)).json();
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 3200); }
+
+/* ── login ── */
+function showLogin() { token = ''; localStorage.removeItem('token'); $('#app').classList.add('hidden'); $('#modalRoot').innerHTML = ''; $('#login').classList.remove('hidden'); }
+$('#loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#loginErr').textContent = '';
+  try {
+    const j = await getJSON('/login', {method: 'POST', body: {username: $('#u').value, password: $('#p').value}});
+    token = j.token; localStorage.setItem('token', token); $('#p').value = ''; boot();
+  } catch (err) { $('#loginErr').textContent = err.message; }
+});
+$('#logout').addEventListener('click', showLogin);
+
+/* ── dashboard ── */
+const STATUS = {paid: ['✓', 'Paid'], partial: ['◐', 'Part paid'], unpaid: ['○', 'Not paid']};
+async function loadGrid() {
+  const d = await getJSON('/dashboard');
+  $('#society').textContent = d.society;
+  $('#month').textContent = d.month + ' maintenance';
+  $('#chipPaid').innerHTML = `<b>${d.paid_count}</b> of ${d.total_flats} flats paid`;
+  $('#chipCollected').innerHTML = `Collected <b>${inr(d.collected)}</b> of ${inr(d.expected)}`;
+  $('#barfill').style.width = (d.total_flats ? d.paid_count / d.total_flats * 100 : 0) + '%';
+  if (!d.started) {
+    $('#grid').innerHTML = `<div class="notice"><b>Billing starts in ${esc(d.start_label)}.</b><br>No payments can be recorded before then.</div>`;
+    return;
+  }
+  const floors = {};
+  d.flats.forEach(f => (floors[f.floor] = floors[f.floor] || []).push(f));
+  $('#grid').innerHTML = Object.keys(floors).sort((a, b) => b - a).map(fl => `
+    <div class="floor"><div class="lab">Floor ${fl}</div><div class="row">${floors[fl].map(f => {
+      const [ic, tx] = STATUS[f.status];
+      return `<button class="tile ${f.status} ${f.overdue ? 'late' : ''}" data-id="${f.id}"
+         aria-label="Flat ${esc(f.flat_number)}, ${esc(f.owner_name)}, ${tx}${f.overdue ? ', has earlier dues ' + inr(f.arrears) : ''}">
+        ${f.overdue ? `<span class="late-badge">Due ${inr(f.total_due)}</span>` : ''}
+        ${f.is_rented ? '<span class="rent">rented</span>' : ''}
+        <span class="no">${esc(f.flat_number)}</span>
+        <span class="own">${esc(f.owner_name) || '—'}</span>
+        <span class="st"><span aria-hidden="true">${ic}</span>${tx}${f.status === 'partial' ? ' · ' + inr(f.current_remaining) + ' left' : ''}</span>
+      </button>`;
+    }).join('')}</div></div>`).join('');
+  document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => openBook(+t.dataset.id)));
+}
+
+/* ── book panel ── */
+let book = null;
+function closeModal() { clearInterval(pollTimer); $('#modalRoot').innerHTML = ''; book = null; document.removeEventListener('keydown', escClose); loadGrid(); }
+function escClose(e) { if (e.key === 'Escape') closeModal(); }
+
+async function openBook(id) {
+  const d = await getJSON('/flats/' + id);
+  book = {id, d, method: 'upi', amountTouched: false, result: null};
+  document.addEventListener('keydown', escClose);
+  renderBook();
+}
+
+function renderBook() {
+  const {d} = book, f = d.flat, s = d.state;
+  const hasInt = s.interest_due > 0;
+  const pill = {paid: 'Paid', partial: 'Part paid', unpaid: 'Not paid'}[s.status];
+  $('#modalRoot').innerHTML = `
+  <div class="overlay" id="ov"><div class="book paper" role="dialog" aria-modal="true" aria-label="Flat ${esc(f.flat_number)}">
+    <button class="x" id="closeBook" aria-label="Close">×</button>
+
+    <!-- LEFT PAGE: record a payment -->
+    <section class="page left">
+      <h2>Flat ${esc(f.flat_number)}<span class="pill ${s.status}">${pill}</span></h2>
+      <div class="sub">Record a payment · ${esc(d.month)}</div>
+      <div id="resultBox"></div>
+      <div class="dues" style="margin-top:12px">
+        <div><span>${esc(d.month)} maintenance</span><span>${inr(s.charge_amount)}</span></div>
+        ${s.current_remaining < s.charge_amount ? `<div><span>&nbsp;&nbsp;already paid</span><span>− ${inr(s.charge_amount - s.current_remaining)}</span></div>` : ''}
+        ${s.arrears > 0 ? `<div class="late"><span>Earlier months unpaid</span><span>${inr(s.arrears)}</span></div>` : ''}
+        ${hasInt ? `<div class="late"><span>Interest accrued</span><span>${inr(s.interest_due)}</span></div>` : ''}
+        ${s.credit > 0 ? `<div><span>Advance credit</span><span>${inr(s.credit)}</span></div>` : ''}
+        <div class="tot"><span>Total payable now</span><span id="totalNow">${inr(s.total_due)}</span></div>
+      </div>
+
+      <form id="payForm" novalidate>
+        <div class="interest ${hasInt ? '' : 'none'}">
+          <label for="intIn">Interest to charge on this payment</label>
+          <input id="intIn" type="number" min="0" max="${s.interest_due}" step="0.01" value="${s.interest_due}" ${hasInt ? '' : 'disabled'}>
+          <div class="note" id="intNote">${hasInt ? `Calculated: ${inr(s.interest_due)}. Lower it to waive some or all.` : 'No interest due.'}</div>
+        </div>
+        <label class="f" for="amtIn">Amount received (₹)</label>
+        <input id="amtIn" type="number" min="1" step="0.01" inputmode="decimal" value="${s.total_due || ''}" required>
+        <div class="grid2">
+          <div><label class="f" for="dateIn">Date received</label>
+            <input id="dateIn" type="date" value="${d.today}" min="${d.start}" max="${d.today}" required></div>
+          <div><label class="f" for="refIn">Reference / UPI ID (optional)</label>
+            <input id="refIn" type="text" maxlength="100"></div>
+        </div>
+        <label class="f" id="mlabel">Paid by</label>
+        <div class="seg" role="group" aria-labelledby="mlabel">
+          ${[['upi', 'UPI'], ['cash', 'Cash'], ['bank_transfer', 'Bank'], ['cheque', 'Cheque']].map(([v, t]) =>
+            `<button type="button" data-m="${v}" aria-pressed="${book.method === v}">${t}</button>`).join('')}
+        </div>
+        <label class="f" for="noteIn">Note (optional)</label>
+        <input id="noteIn" type="text" maxlength="200">
+        <div class="err" id="payErr" role="alert"></div>
+        <button class="btn" id="payBtn" style="width:100%;margin-top:6px">Record payment &amp; email receipt</button>
+        <div class="note" id="mailHint"></div>
+      </form>
+    </section>
+
+    <!-- RIGHT PAGE: owner (top) + history (bottom) -->
+    <section class="page right"><div class="split">
+      <div class="owner">
+        <h3>Owner</h3>
+        <label class="f" for="ownName" style="margin-top:0">Name</label>
+        <input id="ownName" type="text" value="${esc(f.owner_name)}" maxlength="200">
+        <div class="grid2">
+          <div><label class="f" for="ownMail">Email (receipts go here)</label>
+            <input id="ownMail" type="email" value="${esc(f.email)}" maxlength="200" placeholder="name@example.com"></div>
+          <div><label class="f" for="ownPhone">Contact number</label>
+            <input id="ownPhone" type="text" inputmode="tel" value="${esc(f.phone)}" maxlength="30"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="ownRent" ${f.is_rented ? 'checked' : ''}> Flat is rented (higher maintenance rate)</label>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+          <button class="btn small" id="saveOwner" type="button" disabled>Save details</button>
+          <span id="ownMsg" class="note"></span>
+        </div>
+      </div>
+      <div class="history">
+        <h3>Payment history <span class="note" style="font-family:var(--sans)">${d.payments.length} payment${d.payments.length === 1 ? '' : 's'}</span></h3>
+        <div class="hlist" id="hlist"></div>
+      </div>
+    </div></section>
+  </div></div>`;
+  wireBook();
+  renderHistory();
+  updateMailHint();
+}
+
+function renderHistory() {
+  const list = book.d.payments;
+  $('#hlist').innerHTML = !list.length
+    ? `<div class="empty">No payments yet.<br>Records start from ${esc(new Date(book.d.start + 'T00:00:00').toLocaleDateString('en-IN', {month: 'long', year: 'numeric'}))}.</div>`
+    : list.map(p => {
+      const em = {sent: ['sent', '✓ Emailed'], failed: ['failed', '✗ Email failed'], pending: ['pending', '… Sending'], no_email: ['', 'No email saved']}[p.email_status] || ['', p.email_status];
+      return `<div class="h">
+        <div class="top"><span>${fdate(p.payment_date)}</span><span>${inr(p.amount)}</span></div>
+        <div class="meta">${esc(p.receipt_no)} · ${esc(METHOD[p.method] || p.method)}${p.reference ? ' · ' + esc(p.reference) : ''}</div>
+        <div class="meta">${esc(p.months_covered || '—')}${p.interest_applied > 0 ? ` · interest ${inr(p.interest_applied)}` : ''}${p.interest_waived > 0 ? ` · waived ${inr(p.interest_waived)}` : ''}</div>
+        ${p.notes ? `<div class="meta">“${esc(p.notes)}”</div>` : ''}
+        <div class="acts"><span class="em ${em[0]}" ${p.email_error ? `title="${esc(p.email_error)}"` : ''}>${em[1]}</span>
+          <button class="btn ghost small" data-pdf="${p.id}" data-no="${esc(p.receipt_no)}">Receipt PDF</button>
+          <button class="btn ghost small" data-resend="${p.id}">${p.email_status === 'sent' ? 'Resend' : 'Send'} email</button></div>
+        ${p.email_status === 'failed' && p.email_error ? `<div class="note" style="color:var(--late)">${esc(p.email_error)}</div>` : ''}
+      </div>`;
+    }).join('');
+  document.querySelectorAll('[data-pdf]').forEach(b => b.addEventListener('click', async () => {
+    try {
+      const blob = await (await api(`/payments/${b.dataset.pdf}/receipt.pdf`)).blob();
+      window.open(URL.createObjectURL(blob), '_blank');
+    } catch (e) { toast(e.message); }
+  }));
+  document.querySelectorAll('[data-resend]').forEach(b => b.addEventListener('click', async () => {
+    try { await getJSON(`/payments/${b.dataset.resend}/resend`, {method: 'POST'}); toast('Sending receipt…'); await refreshBook(); pollEmail(); }
+    catch (e) { toast(e.message); }
+  }));
+}
+
+function ownerDirty() {
+  const f = book.d.flat;
+  return $('#ownName').value.trim() !== f.owner_name || $('#ownMail').value.trim() !== f.email ||
+         $('#ownPhone').value.trim() !== f.phone || $('#ownRent').checked !== f.is_rented;
+}
+function updateMailHint() {
+  const mail = $('#ownMail').value.trim();
+  $('#mailHint').textContent = mail ? `Receipt will be emailed to ${mail}` : 'No email saved — add one on the right so the receipt can be sent.';
+}
+async function saveOwner() {
+  const body = {owner_name: $('#ownName').value, email: $('#ownMail').value, phone: $('#ownPhone').value, is_rented: $('#ownRent').checked};
+  await getJSON('/flats/' + book.id, {method: 'PUT', body});
+  await refreshBook();
+}
+async function refreshBook() {
+  book.d = await getJSON('/flats/' + book.id);
+  // re-render only the parts that change so typing isn't lost
+  renderHistory();
+  const f = book.d.flat;
+  $('#ownName').value = f.owner_name; $('#ownMail').value = f.email; $('#ownPhone').value = f.phone; $('#ownRent').checked = f.is_rented;
+  $('#saveOwner').disabled = true; updateMailHint();
+  document.querySelector('.history h3 .note').textContent = `${book.d.payments.length} payment${book.d.payments.length === 1 ? '' : 's'}`;
+}
+function pollEmail() {
+  clearInterval(pollTimer); let n = 0;
+  pollTimer = setInterval(async () => {
+    if (!book || ++n > 15) return clearInterval(pollTimer);
+    try {
+      book.d = await getJSON('/flats/' + book.id); renderHistory();
+      const pend = book.d.payments.some(p => p.email_status === 'pending');
+      if (book.result) {
+        const p = book.d.payments.find(x => x.id === book.result.id);
+        if (p) showResult(p);
+      }
+      if (!pend) clearInterval(pollTimer);
+    } catch (e) { clearInterval(pollTimer); }
+  }, 1500);
+}
+function showResult(p) {
+  const msg = {
+    sent: `Receipt emailed to ${esc(p.email_to)}.`,
+    pending: 'Emailing receipt…',
+    failed: `Payment saved, but the email failed: ${esc(p.email_error || 'unknown error')}. Use “Send email” in the history to retry.`,
+    no_email: 'Payment saved. No email on file, so no receipt was sent — add one on the right, then use “Send email” in the history.'
+  }[p.email_status];
+  $('#resultBox').innerHTML = `<div class="success ${p.email_status === 'failed' || p.email_status === 'no_email' ? 'bad' : ''}">
+    <b>✓ ${inr(p.amount)} recorded · ${esc(p.receipt_no)}</b><br>${msg}</div>`;
+}
+
+function wireBook() {
+  $('#closeBook').addEventListener('click', closeModal);
+  $('#ov').addEventListener('mousedown', e => { if (e.target.id === 'ov') closeModal(); });
+  const s = book.d.state;
+
+  // owner form
+  ['#ownName', '#ownMail', '#ownPhone', '#ownRent'].forEach(sel => $(sel).addEventListener('input', () => {
+    $('#saveOwner').disabled = !ownerDirty(); $('#ownMsg').textContent = ''; updateMailHint();
+  }));
+  $('#saveOwner').addEventListener('click', async () => {
+    try { await saveOwner(); $('#ownMsg').innerHTML = '<span class="ok">Saved ✓</span>'; }
+    catch (e) { $('#ownMsg').innerHTML = `<span style="color:var(--late)">${esc(e.message)}</span>`; }
+  });
+
+  // method buttons
+  document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+    book.method = b.dataset.m;
+    document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  }));
+
+  // interest override → keeps the suggested amount in step until the admin types their own amount
+  const maintDue = s.maintenance_due;
+  const syncAmount = () => {
+    const i = Math.min(Math.max(parseFloat($('#intIn').value) || 0, 0), s.interest_due);
+    const waived = Math.round((s.interest_due - i) * 100) / 100;
+    $('#intNote').textContent = s.interest_due > 0
+      ? (waived > 0 ? `Waiving ${inr(waived)} of ${inr(s.interest_due)} interest.` : `Calculated: ${inr(s.interest_due)}. Lower it to waive some or all.`) : 'No interest due.';
+    $('#totalNow').textContent = inr(maintDue + i);
+    if (!book.amountTouched) $('#amtIn').value = Math.round((maintDue + i) * 100) / 100 || '';
+  };
+  $('#intIn').addEventListener('input', syncAmount);
+  $('#amtIn').addEventListener('input', () => { book.amountTouched = true; });
+
+  $('#payForm').addEventListener('submit', async e => {
+    e.preventDefault(); $('#payErr').textContent = '';
+    const amount = parseFloat($('#amtIn').value);
+    if (!(amount > 0)) return $('#payErr').textContent = 'Enter the amount received.';
+    if (!$('#dateIn').value) return $('#payErr').textContent = 'Pick the date received.';
+    const btn = $('#payBtn'); btn.disabled = true; btn.textContent = 'Recording…';
+    try {
+      if (ownerDirty()) await saveOwner();   // so the receipt goes to what's on screen
+      const r = await getJSON(`/flats/${book.id}/pay`, {method: 'POST', body: {
+        amount, payment_date: $('#dateIn').value, method: book.method,
+        interest_to_charge: s.interest_due > 0 ? (parseFloat($('#intIn').value) || 0) : null,
+        reference: $('#refIn').value, notes: $('#noteIn').value}});
+      book.result = r;
+      await refreshBook();
+      // re-render left page figures (dues changed), then show the confirmation
+      const keep = r; renderBook(); book.result = keep;
+      const p = book.d.payments.find(x => x.id === r.id); if (p) showResult(p);
+      book.amountTouched = false; pollEmail();
+      loadGridQuiet();
+    } catch (err) { $('#payErr').textContent = err.message; btn.disabled = false; btn.textContent = 'Record payment & email receipt'; }
+  });
+}
+async function loadGridQuiet() { try { await loadGrid(); } catch (e) {} }
+
+/* ── settings ── */
+$('#openSettings').addEventListener('click', openSettings);
+async function openSettings() {
+  const s = await getJSON('/settings');
+  const em = s.email;
+  $('#modalRoot').innerHTML = `<div class="overlay" id="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="Settings">
+    <button class="x" id="closeSet" aria-label="Close">×</button>
+    <h2>Settings</h2>
+    <section>
+      <h3>Maintenance &amp; interest</h3>
+      <div class="note">One setting for all flats. It applies from the month you choose, never to past months.</div>
+      <div class="grid2">
+        <div><label class="f" for="mAmt">Monthly maintenance (₹)</label><input id="mAmt" type="number" min="0" step="1" value="${s.amount}"></div>
+        <div><label class="f" for="mRent">If flat is rented (₹)</label><input id="mRent" type="number" min="0" step="1" value="${s.rented_amount}"></div>
+      </div>
+      <label class="f" for="iRate">Interest per month on unpaid dues</label>
+      <div class="sliderline"><input id="iRate" type="range" min="0" max="5" step="0.1" value="${s.interest_percent}"><output id="iOut" for="iRate">${s.interest_percent}%</output></div>
+      <div class="note">Charged at month-end on whatever is still unpaid. Pay within the month and there’s no interest.</div>
+      <div class="radio" role="radiogroup" aria-label="Apply from">
+        <label><input type="radio" name="from" value="current" ${s.current_locked ? 'disabled' : 'checked'}> From ${esc(s.current_label)} (this month)</label>
+        <label><input type="radio" name="from" value="next" ${s.current_locked ? 'checked' : ''}> From ${esc(s.next_label)} (next month)</label>
+      </div>
+      ${s.current_locked ? '<div class="note">This month already has payments, so changes can only start next month.</div>' : ''}
+      <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn" id="saveRates">Save maintenance</button><span id="rMsg" class="note"></span></div>
+    </section>
+    <section>
+      <h3>Receipt sender</h3>
+      <div class="note">Receipts are emailed from this address after every payment.</div>
+      <label class="f" for="eSender">Sender email</label><input id="eSender" type="email" value="${esc(em.sender)}" placeholder="society@gmail.com">
+      <label class="f" for="ePass">App password ${em.password_set ? '<span class="ok">(saved — leave blank to keep)</span>' : ''}</label>
+      <input id="ePass" type="password" autocomplete="new-password" placeholder="${em.password_set ? '••••••••••••••••' : '16-character Gmail App Password'}">
+      <label class="f" for="eName">Name shown to recipients</label><input id="eName" type="text" value="${esc(em.sender_name)}">
+      <details><summary>Mail server (advanced)</summary>
+        <div class="grid2"><div><label class="f" for="eServer">SMTP server</label><input id="eServer" type="text" value="${esc(em.server)}"></div>
+        <div><label class="f" for="ePort">Port</label><input id="ePort" type="number" value="${em.port}"></div></div></details>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">
+        <button class="btn" id="saveMail">Save sender</button><button class="btn ghost" id="testMail">Send test email</button><span id="eMsg" class="note"></span></div>
+    </section>
+  </div></div>`;
+  $('#closeSet').addEventListener('click', closeModal);
+  $('#ov').addEventListener('mousedown', e => { if (e.target.id === 'ov') closeModal(); });
+  document.addEventListener('keydown', escClose);
+  $('#iRate').addEventListener('input', () => $('#iOut').textContent = parseFloat($('#iRate').value).toFixed(1).replace(/\.0$/, '') + '%');
+  const msg = (id, ok, t) => $(id).innerHTML = `<span style="color:var(--${ok ? 'paid' : 'late'})">${esc(t)}</span>`;
+  $('#saveRates').addEventListener('click', async () => {
+    try {
+      const r = await getJSON('/settings/rates', {method: 'PUT', body: {
+        amount: +$('#mAmt').value, rented_amount: +$('#mRent').value, interest_percent: +$('#iRate').value,
+        apply_from: document.querySelector('input[name=from]:checked').value}});
+      msg('#rMsg', true, `Saved — applies from ${r.effective_from}`);
+    } catch (e) { msg('#rMsg', false, e.message); }
+  });
+  $('#saveMail').addEventListener('click', async () => {
+    try {
+      await getJSON('/settings/email', {method: 'PUT', body: {sender: $('#eSender').value, password: $('#ePass').value,
+        sender_name: $('#eName').value, server: $('#eServer').value, port: +$('#ePort').value || 465}});
+      $('#ePass').value = ''; msg('#eMsg', true, 'Saved ✓');
+    } catch (e) { msg('#eMsg', false, e.message); }
+  });
+  $('#testMail').addEventListener('click', async () => {
+    msg('#eMsg', true, 'Sending…');
+    try { const r = await getJSON('/settings/email/test', {method: 'POST'}); msg('#eMsg', true, `Test sent to ${r.to}`); }
+    catch (e) { msg('#eMsg', false, e.message); }
+  });
+}
+
+async function boot() {
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  try { await loadGrid(); } catch (e) { if (!token) return; $('#grid').innerHTML = `<div class="notice">${esc(e.message)}</div>`; }
+}
+token ? boot() : showLogin();
+</script>
+</body>
+</html>
