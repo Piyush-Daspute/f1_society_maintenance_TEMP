@@ -9,6 +9,7 @@ venv/
 
 # Environment variables (keeps .env.example tracked!)
 .env
+.env.*.local
 
 # Local SQLite database
 society.db
