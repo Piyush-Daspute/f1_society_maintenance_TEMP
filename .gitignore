@@ -10,9 +10,9 @@ venv/
 # Environment variables (keeps .env.example tracked!)
 .env
 
-# Local SQLite database (uncomment if you don't want to push local data)
-# society.db
-# *.db
+# Local SQLite database
+society.db
+*.db
 
 # Sample/personal local files (optional - remove if needed in repo)
 F1 Bill copy.jpeg
