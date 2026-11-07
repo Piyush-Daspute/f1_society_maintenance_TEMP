@@ -21,9 +21,18 @@ from app import db, ledger, mailer  # noqa: E402
 from app.receipt_pdf import build_receipt  # noqa: E402
 
 SOCIETY = os.getenv("SOCIETY_NAME", "Srinidhi Society")
+APP_ENV = os.getenv("APP_ENV", "development").lower()
 ADMIN_USER = os.getenv("ADMIN_USERNAME", "admin")
 ADMIN_PASS = os.getenv("ADMIN_PASSWORD", "admin123")
-SECRET = (os.getenv("SECRET_KEY") or "srinidhi|" + ADMIN_PASS).encode()
+SECRET_KEY = os.getenv("SECRET_KEY", "").strip()
+if APP_ENV == "production":
+    if not db.DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is required in production")
+    if not SECRET_KEY or SECRET_KEY == "any-long-random-text":
+        raise RuntimeError("SECRET_KEY must be configured in production")
+    if ADMIN_PASS == "admin123" or ADMIN_PASS == "change-me":
+        raise RuntimeError("ADMIN_PASSWORD must be changed in production")
+SECRET = (SECRET_KEY or "srinidhi|" + ADMIN_PASS).encode()
 METHODS = {"cash", "upi", "bank_transfer", "cheque"}
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -226,9 +235,12 @@ def pay(flat_id: int, d: PayIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depe
         raise HTTPException(400, "Amount must be more than zero")
 
     with c:
-        cur = c.execute("INSERT INTO payments (flat_id, payment_date, amount, method, reference, notes) VALUES (?,?,?,?,?,?)",
-                        (flat_id, pdate.isoformat(), amount, d.method, d.reference.strip(), d.notes.strip()))
-        pid = cur.lastrowid
+        cur = c.execute(
+            "INSERT INTO payments (flat_id, payment_date, amount, method, reference, notes) "
+            "VALUES (?,?,?,?,?,?) RETURNING id",
+            (flat_id, pdate.isoformat(), amount, d.method, d.reference.strip(), d.notes.strip()),
+        )
+        pid = cur.fetchone()[0]
         pays = [dict(p) for p in c.execute("SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?", (flat_id,))]
         s = ledger.simulate(dict(f), pays, rates, now)
         waived = 0.0
@@ -364,3 +376,13 @@ STATIC = Path(__file__).resolve().parent / "static"
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/healthz")
+def healthz():
+    conn = db.connect()
+    try:
+        conn.execute("SELECT 1").fetchone()
+        return {"ok": True}
+    finally:
+        conn.close()
