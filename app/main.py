@@ -94,16 +94,11 @@ def login(d: Login):
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 def rates_list(c):
-    rows = c.execute("SELECT * FROM rates ORDER BY effective_from").fetchall()
-    return [dict(r) for r in rows]
+    return [dict(r) for r in c.execute("SELECT * FROM rates ORDER BY effective_from")]
 
 
 def flat_state(c, flat, rates, now):
-    rows = c.execute(
-        "SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?",
-        (flat["id"],),
-    ).fetchall()
-    pays = [dict(p) for p in rows]
+    pays = [dict(p) for p in c.execute("SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?", (flat["id"],))]
     return ledger.simulate(dict(flat), pays, rates, now)
 
 
@@ -117,8 +112,7 @@ def dashboard(c=Depends(conn_dep), _=Depends(auth)):
     now, rates = today(), rates_list(c)
     cur = now.strftime("%Y-%m")
     out, expected, paid_n = [], 0.0, 0
-    flats = c.execute("SELECT * FROM flats ORDER BY flat_number").fetchall()
-    for f in flats:
+    for f in c.execute("SELECT * FROM flats ORDER BY flat_number"):
         s = flat_state(c, f, rates, now)
         st = s.get("status", "unpaid")
         paid_n += st == "paid"
@@ -146,11 +140,7 @@ def flat_detail(flat_id: int, c=Depends(conn_dep), _=Depends(auth)):
         raise HTTPException(404, "Flat not found")
     now = today()
     s = flat_state(c, f, rates_list(c), now)
-    payments = c.execute(
-        "SELECT * FROM payments WHERE flat_id=? ORDER BY payment_date DESC, id DESC",
-        (flat_id,),
-    ).fetchall()
-    pays = [payment_row(p) for p in payments]
+    pays = [payment_row(p) for p in c.execute("SELECT * FROM payments WHERE flat_id=? ORDER BY payment_date DESC, id DESC", (flat_id,))]
     return {"flat": {"id": f["id"], "flat_number": f["flat_number"], "floor": f["floor"], "owner_name": f["owner_name"],
                      "email": f["email"], "phone": f["phone"], "is_rented": bool(f["is_rented"])},
             "state": public_state(s), "month": label(s["cur"]), "today": now.isoformat(), "start": ledger.START + "-01",
@@ -251,11 +241,7 @@ def pay(flat_id: int, d: PayIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depe
             (flat_id, pdate.isoformat(), amount, d.method, d.reference.strip(), d.notes.strip()),
         )
         pid = cur.fetchone()[0]
-        payment_rows = c.execute(
-            "SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?",
-            (flat_id,),
-        ).fetchall()
-        pays = [dict(p) for p in payment_rows]
+        pays = [dict(p) for p in c.execute("SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?", (flat_id,))]
         s = ledger.simulate(dict(f), pays, rates, now)
         waived = 0.0
         if d.interest_to_charge is not None:
@@ -318,8 +304,8 @@ def get_settings(c=Depends(conn_dep), _=Depends(auth)):
     has_pay = bool(c.execute("SELECT 1 FROM payments WHERE substr(payment_date,1,7)=?", (cur,)).fetchone())
     return {"amount": r["amount"], "rented_amount": r["rented_amount"], "interest_percent": round(r["interest_rate"] * 100, 2),
             "current_label": label(cur), "next_label": label(ledger.next_ym(cur)), "current_locked": has_pay,
-            "email": {"sender": cfg["sender"], "sender_name": cfg["sender_name"],
-                      "api_key_set": cfg["api_key_set"]}}
+            "email": {"sender": cfg["sender"], "sender_name": cfg["sender_name"], "server": cfg["server"],
+                      "port": cfg["port"], "password_set": bool(cfg["password"])}}
 
 
 class RatesIn(BaseModel):
@@ -351,15 +337,25 @@ def set_rates(d: RatesIn, c=Depends(conn_dep), _=Depends(auth)):
 class EmailIn(BaseModel):
     sender: str
     sender_name: str = ""
+    password: str = ""  # blank = keep the saved one
+    server: str = "smtp.gmail.com"
+    port: int = 465
 
 
 @app.put("/api/settings/email")
 def set_email(d: EmailIn, c=Depends(conn_dep), _=Depends(auth)):
     if not EMAIL_RE.match(d.sender.strip()):
         raise HTTPException(400, "Sender email doesn't look right")
+    old = mailer.get_cfg(c)
+    if d.sender.strip().lower() != old["sender"].lower() and not d.password:
+        raise HTTPException(400, "A new sender address needs its own App Password")
     with c:
-        db.set_setting(c, "resend_sender", d.sender.strip())
+        db.set_setting(c, "smtp_sender", d.sender.strip())
         db.set_setting(c, "sender_name", d.sender_name.strip() or SOCIETY)
+        db.set_setting(c, "smtp_server", d.server.strip() or "smtp.gmail.com")
+        db.set_setting(c, "smtp_port", str(d.port))
+        if d.password:
+            db.set_setting(c, "smtp_password", d.password.replace(" ", ""))
     return {"ok": True}
 
 

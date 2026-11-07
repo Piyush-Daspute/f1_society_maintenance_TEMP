@@ -509,10 +509,14 @@ async function openSettings() {
     </section>
     <section>
       <h3>Receipt sender</h3>
-      <div class="note">Receipts are sent through Resend over HTTPS after every payment. Set RESEND_API_KEY in Render.</div>
+      <div class="note">Receipts are emailed from this address after every payment.</div>
       <label class="f" for="eSender">Sender email</label><input id="eSender" type="email" value="${esc(em.sender)}" placeholder="society@gmail.com">
+      <label class="f" for="ePass">App password ${em.password_set ? '<span class="ok">(saved — leave blank to keep)</span>' : ''}</label>
+      <input id="ePass" type="password" autocomplete="new-password" placeholder="${em.password_set ? '••••••••••••••••' : '16-character Gmail App Password'}">
       <label class="f" for="eName">Name shown to recipients</label><input id="eName" type="text" value="${esc(em.sender_name)}">
-      <div class="note">${em.api_key_set ? '<span class="ok">Resend API key is configured.</span>' : 'Resend API key is not configured.'}</div>
+      <details><summary>Mail server (advanced)</summary>
+        <div class="grid2"><div><label class="f" for="eServer">SMTP server</label><input id="eServer" type="text" value="${esc(em.server)}"></div>
+        <div><label class="f" for="ePort">Port</label><input id="ePort" type="number" value="${em.port}"></div></div></details>
       <div style="display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap">
         <button class="btn" id="saveMail">Save sender</button><button class="btn ghost" id="testMail">Send test email</button><span id="eMsg" class="note"></span></div>
     </section>
@@ -532,9 +536,9 @@ async function openSettings() {
   });
   $('#saveMail').addEventListener('click', async () => {
     try {
-      await getJSON('/settings/email', {method: 'PUT', body: {sender: $('#eSender').value,
-        sender_name: $('#eName').value}});
-      msg('#eMsg', true, 'Saved ✓');
+      await getJSON('/settings/email', {method: 'PUT', body: {sender: $('#eSender').value, password: $('#ePass').value,
+        sender_name: $('#eName').value, server: $('#eServer').value, port: +$('#ePort').value || 465}});
+      $('#ePass').value = ''; msg('#eMsg', true, 'Saved ✓');
     } catch (e) { msg('#eMsg', false, e.message); }
   });
   $('#testMail').addEventListener('click', async () => {

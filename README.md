@@ -48,16 +48,15 @@ intentionally does not import the existing local `society.db`.
    - `SECRET_KEY`: a long random value, kept stable across deploys
    - `SOCIETY_NAME`: the displayed society name
    - `TZ_NAME`: `Asia/Kolkata`
-   - `RESEND_API_KEY`: Resend API key
-   - `RESEND_FROM_EMAIL`: verified Resend sender address (optional fallback)
-5. In Resend, verify the sender domain or email address used by
-   `RESEND_FROM_EMAIL`/the Settings page.
-6. Deploy and wait for Render's `/healthz` check to pass.
+   - `SMTP_SENDER_MAIL`: Gmail sender address (optional fallback)
+   - `SMTP_APP_KEY`: Gmail 16-character App Password (optional fallback)
+   - `SMTP_SERVER`: `smtp.gmail.com`
+   - `SMTP_PORT`: `465`
+5. Deploy and wait for Render's `/healthz` check to pass.
 
-The app's Settings page saves the Resend sender address and display name into
-Supabase. The `RESEND_API_KEY` is read only from the Render environment and is
-never stored in the database. Email delivery uses Resend's HTTPS API on port
-443; no SMTP host, port, username, password, or Gmail App Password is needed.
+The app's Settings page can save SMTP values into Supabase. For a first
+deployment, setting the SMTP variables in Render is safer because the app
+database currently stores the sender settings as ordinary application values.
 
 ### 3. Smoke-test production
 
@@ -82,7 +81,7 @@ rows. Before schema changes, create a Supabase backup/export.
   grey = not paid, and a red badge marks earlier dues.
 - **Payments:** interest is cleared first, then the oldest unpaid month; excess
   becomes advance credit.
-- **Receipts:** a PDF can be opened from history and emailed through Resend.
+- **Receipts:** a PDF can be opened from history and emailed over SMTP.
 - **Billing:** billing starts October 2026 and rates apply from the selected
   effective month.
 
