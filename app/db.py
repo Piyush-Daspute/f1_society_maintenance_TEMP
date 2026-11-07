@@ -71,6 +71,9 @@ class PostgresCursor:
     def __init__(self, cursor):
         self._cursor = cursor
 
+    def __iter__(self):
+        return iter(self.fetchall())
+
     def execute(self, query, params=()):
         self._cursor.execute(query.replace("?", "%s"), params)
         return self
