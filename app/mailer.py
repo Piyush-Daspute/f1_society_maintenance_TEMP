@@ -12,7 +12,7 @@ from app.db import get_setting
 def get_cfg(conn):
     return {
         "sender": get_setting(conn, "smtp_sender", os.getenv("SMTP_SENDER_MAIL", "")).strip(),
-        "password": get_setting(conn, "smtp_password", os.getenv("SMTP_APP_KEY", "")),
+        "password": get_setting(conn, "smtp_password", os.getenv("SMTP_APP_KEY", "")).replace(" ", ""),
         "server": get_setting(conn, "smtp_server", os.getenv("SMTP_SERVER", "smtp.gmail.com")).strip(),
         "port": int(get_setting(conn, "smtp_port", os.getenv("SMTP_PORT", "465")) or 465),
         "sender_name": get_setting(conn, "sender_name", os.getenv("SOCIETY_NAME", "Srinidhi Society")).strip(),
@@ -45,5 +45,10 @@ def send(cfg, to, subject, body, pdf=None, filename="receipt.pdf"):
                 s.send_message(msg)
     except smtplib.SMTPAuthenticationError:
         raise RuntimeError("Login rejected by the mail server. For Gmail, use an App Password (not your normal password).")
+    except smtplib.SMTPServerDisconnected as e:
+        raise RuntimeError(
+            "Gmail closed the connection during login. Check that SMTP_APP_KEY is a current "
+            "16-character Gmail App Password, not your normal password."
+        ) from e
     except (smtplib.SMTPException, OSError) as e:
         raise RuntimeError(f"Could not send: {e}")
