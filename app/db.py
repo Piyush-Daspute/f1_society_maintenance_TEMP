@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS payments (
   method TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
   email_status TEXT NOT NULL DEFAULT 'pending', email_error TEXT NOT NULL DEFAULT '',
   email_to TEXT NOT NULL DEFAULT '',
+  payment_type TEXT NOT NULL DEFAULT 'maintenance', receipt_reason TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS rates (
@@ -44,6 +45,7 @@ CREATE TABLE IF NOT EXISTS payments (
   method TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
   email_status TEXT NOT NULL DEFAULT 'pending', email_error TEXT NOT NULL DEFAULT '',
   email_to TEXT NOT NULL DEFAULT '',
+  payment_type TEXT NOT NULL DEFAULT 'maintenance', receipt_reason TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS rates (
@@ -139,6 +141,16 @@ def init_db():
                     conn.execute(statement)
         else:
             conn.executescript(schema)
+        if DATABASE_URL:
+            columns = {row["column_name"] for row in conn.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name='payments'"
+            )}
+        else:
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(payments)")}
+        if "payment_type" not in columns:
+            conn.execute("ALTER TABLE payments ADD COLUMN payment_type TEXT NOT NULL DEFAULT 'maintenance'")
+        if "receipt_reason" not in columns:
+            conn.execute("ALTER TABLE payments ADD COLUMN receipt_reason TEXT NOT NULL DEFAULT ''")
         with conn:
             if not conn.execute("SELECT 1 FROM rates").fetchone():
                 conn.execute("INSERT INTO rates VALUES ('2026-10', 3000, 3200, 0.015)")

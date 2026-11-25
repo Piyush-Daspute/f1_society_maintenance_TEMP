@@ -124,9 +124,13 @@ durable queue or a dedicated email function.
 
 - **Grid:** every flat for the current month; green = paid, amber = part paid,
   grey = not paid, and a red badge marks earlier dues.
+- **Monthly collection:** counts only maintenance paid toward the current
+  month's charge, not the full amount of a payment covering multiple months.
 - **Payments:** interest is cleared first, then the oldest unpaid month; excess
   becomes advance credit.
-- **Receipts:** a PDF can be opened from history and emailed over SMTP.
+- **Receipts:** maintenance receipts and separate other-payment receipts can
+  be opened as PDFs and emailed over SMTP. Other receipts use the same
+  sequential receipt numbers but do not change maintenance balances.
 - **Billing:** billing starts October 2026 and rates apply from the selected
   effective month.
 

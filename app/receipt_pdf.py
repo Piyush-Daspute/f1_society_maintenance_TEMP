@@ -1,15 +1,16 @@
 """PDF receipt formatted like the society's printed receipt book."""
 import io
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A5, landscape
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import HRFlowable, KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import HRFlowable, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 INK = colors.HexColor("#171717")
 RULE = colors.HexColor("#303030")
@@ -47,16 +48,14 @@ def build_receipt(society, receipt_no, date_str, flat_number, owner, p):
         pagesize=landscape(A5),
         leftMargin=9 * mm,
         rightMargin=9 * mm,
-        topMargin=8 * mm,
-        bottomMargin=7 * mm,
+        topMargin=4 * mm,
+        bottomMargin=4 * mm,
     )
     ss = getSampleStyleSheet()
     body = ParagraphStyle("receipt-body", parent=ss["Normal"], fontName="Helvetica", fontSize=8.5, leading=10.5, textColor=INK)
     label = ParagraphStyle("receipt-label", parent=body, fontName="Helvetica-Bold", fontSize=7.5, leading=9)
     value = ParagraphStyle("receipt-value", parent=body, fontSize=9.5, leading=11)
-    center = ParagraphStyle("receipt-center", parent=body, alignment=TA_CENTER)
-    right = ParagraphStyle("receipt-right", parent=body, alignment=TA_RIGHT)
-    title = ParagraphStyle("receipt-title", parent=body, fontName="Helvetica-Bold", fontSize=21, leading=22, alignment=TA_CENTER)
+    title = ParagraphStyle("receipt-title", parent=body, fontName="Helvetica-Bold", fontSize=21, leading=25, alignment=TA_CENTER)
     sub_title = ParagraphStyle("receipt-subtitle", parent=body, fontName="Helvetica-Bold", fontSize=9, leading=11, alignment=TA_CENTER)
     sign = ParagraphStyle(
         "receipt-signature",
@@ -91,7 +90,8 @@ def build_receipt(society, receipt_no, date_str, flat_number, owner, p):
                 ("TOPPADDING", (0, 0), (-1, 0), 0),
                 ("BOTTOMPADDING", (0, 0), (-1, 0), 1),
                 ("TOPPADDING", (0, 1), (-1, -1), 0),
-                ("BOTTOMPADDING", (0, 1), (-1, -1), 1),
+                ("BOTTOMPADDING", (0, 1), (-1, -2), 1),
+                ("BOTTOMPADDING", (0, -1), (-1, -1), 5),
                 ("LINEBELOW", (0, -1), (-1, -1), 1.2, RULE),
             ]
         )
@@ -101,7 +101,7 @@ def build_receipt(society, receipt_no, date_str, flat_number, owner, p):
         [
             [Paragraph("<b>Receipt No.</b>", label), Paragraph(_value(receipt_no), value),
              Paragraph("<b>Date:</b>", label), Paragraph(_value(date_str), value)],
-            [Paragraph("<b>Received with thanks from</b>", label), Paragraph(_value(owner), value),
+            [Paragraph("<b>Received with thanks to</b>", label), Paragraph(_value(owner), value),
              Paragraph("<b>Flat No.</b>", label), Paragraph(_value(flat_number), value)],
         ],
         colWidths=[28 * mm, 67 * mm, 23 * mm, 50 * mm],
@@ -116,21 +116,29 @@ def build_receipt(society, receipt_no, date_str, flat_number, owner, p):
     payment_rows = [
         [Paragraph("<b>Amount received</b>", label), Paragraph(amount, value),
          Paragraph("<b>Payment mode</b>", label), Paragraph(method, value)],
-        [Paragraph("<b>Reference / cheque no. / online</b>", label), Paragraph(_value(payment_reference), value),
-         Paragraph("<b>Applied to</b>", label), Paragraph(_value(covered), value)],
-        [Paragraph("<b>Maintenance</b>", label), Paragraph(money(p["maintenance_applied"]), value),
-         Paragraph("<b>Interest</b>", label), Paragraph(money(p["interest_applied"]), value)],
     ]
-    if p.get("interest_waived", 0) > 0:
-        payment_rows.append([
-            Paragraph("<b>Interest waived</b>", label), Paragraph(money(p["interest_waived"]), value),
-            Paragraph("<b>Balance after payment</b>", label), Paragraph(money(p["balance_after"]), value),
+    if p.get("payment_type") == "other":
+        payment_rows.extend([
+            [Paragraph("<b>Reference</b>", label), Paragraph(_value(payment_reference), value),
+             Paragraph("<b>Reason</b>", label), Paragraph(escape(p.get("receipt_reason") or "-"), value)],
         ])
     else:
-        payment_rows.append([
-            Paragraph("<b>Balance after payment</b>", label), Paragraph(money(p["balance_after"]), value),
-            Paragraph("<b>Advance</b>", label), Paragraph(money(p.get("advance", 0)), value),
+        payment_rows.extend([
+            [Paragraph("<b>Reference / cheque no. / online</b>", label), Paragraph(_value(payment_reference), value),
+             Paragraph("<b>Applied to</b>", label), Paragraph(_value(covered), value)],
+            [Paragraph("<b>Maintenance</b>", label), Paragraph(money(p["maintenance_applied"]), value),
+             Paragraph("<b>Interest</b>", label), Paragraph(money(p["interest_applied"]), value)],
         ])
+        if p.get("interest_waived", 0) > 0:
+            payment_rows.append([
+                Paragraph("<b>Interest waived</b>", label), Paragraph(money(p["interest_waived"]), value),
+                Paragraph("<b>Balance after payment</b>", label), Paragraph(money(p["balance_after"]), value),
+            ])
+        else:
+            payment_rows.append([
+                Paragraph("<b>Balance after payment</b>", label), Paragraph(money(p["balance_after"]), value),
+                Paragraph("<b>Advance</b>", label), Paragraph(money(p.get("advance", 0)), value),
+            ])
     payment = Table(payment_rows, colWidths=[39 * mm, 56 * mm, 35 * mm, 38 * mm])
     payment.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -170,14 +178,17 @@ def build_receipt(society, receipt_no, date_str, flat_number, owner, p):
         Spacer(1, 2 * mm),
         footer_text,
     ]
-    framed = Table([[content]], colWidths=[168 * mm], rowHeights=[111 * mm])
-    framed.setStyle(TableStyle([
-        ("BOX", (0, 0), (-1, -1), 1.2, RULE),
-        ("LEFTPADDING", (0, 0), (-1, -1), 4 * mm),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 4 * mm),
-        ("TOPPADDING", (0, 0), (-1, -1), 3 * mm),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2 * mm),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-    ]))
-    doc.build([framed])
+    def draw_border(canvas, document):
+        canvas.saveState()
+        canvas.setStrokeColor(RULE)
+        canvas.setLineWidth(1.2)
+        canvas.rect(
+            5 * mm,
+            5 * mm,
+            document.pagesize[0] - 10 * mm,
+            document.pagesize[1] - 10 * mm,
+        )
+        canvas.restoreState()
+
+    doc.build(content, onFirstPage=draw_border, onLaterPages=draw_border)
     return buf.getvalue()

@@ -98,7 +98,10 @@ def rates_list(c):
 
 
 def flat_state(c, flat, rates, now):
-    pays = [dict(p) for p in c.execute("SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?", (flat["id"],))]
+    pays = [dict(p) for p in c.execute(
+        "SELECT id, payment_date, amount, interest_waived FROM payments "
+        "WHERE flat_id=? AND payment_type='maintenance'", (flat["id"],)
+    )]
     return ledger.simulate(dict(flat), pays, rates, now)
 
 
@@ -111,17 +114,20 @@ def public_state(s):
 def dashboard(c=Depends(conn_dep), _=Depends(auth)):
     now, rates = today(), rates_list(c)
     cur = now.strftime("%Y-%m")
-    out, expected, paid_n = [], 0.0, 0
+    out, expected, collected, paid_n = [], 0.0, 0.0, 0
     for f in c.execute("SELECT * FROM flats ORDER BY flat_number"):
         s = flat_state(c, f, rates, now)
         st = s.get("status", "unpaid")
         paid_n += st == "paid"
-        expected += s.get("charge_amount", 0)
+        charge = s.get("charge_amount", 0)
+        remaining = s.get("current_remaining", 0)
+        expected += charge
+        collected += max(0, round(charge - remaining, 2))
         out.append({"id": f["id"], "flat_number": f["flat_number"], "floor": f["floor"], "owner_name": f["owner_name"],
+                    "email": f["email"],
                     "is_rented": bool(f["is_rented"]), "status": st, "overdue": s.get("overdue", False),
                     "total_due": s.get("total_due", 0), "current_remaining": s.get("current_remaining", 0),
                     "arrears": s.get("arrears", 0)})
-    collected = c.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE substr(payment_date,1,7)=?", (cur,)).fetchone()[0]
     return {"society": SOCIETY, "month": label(cur), "started": cur >= ledger.START, "start_label": label(ledger.START),
             "flats": out, "paid_count": paid_n, "total_flats": len(out), "expected": expected, "collected": collected}
 
@@ -130,7 +136,7 @@ def dashboard(c=Depends(conn_dep), _=Depends(auth)):
 def payment_row(r):
     return {k: r[k] for k in ("id", "receipt_no", "payment_date", "amount", "maintenance_applied", "interest_applied",
                               "interest_waived", "advance", "months_covered", "balance_after", "method", "reference",
-                              "notes", "email_status", "email_error", "email_to")}
+                              "notes", "email_status", "email_error", "email_to", "payment_type", "receipt_reason")}
 
 
 @app.get("/api/flats/{flat_id}")
@@ -182,7 +188,7 @@ class PayIn(BaseModel):
 def receipt_pdf_for(c, p, f):
     return build_receipt(
         mailer.get_cfg(c)["sender_name"] or SOCIETY, p["receipt_no"],
-        date.fromisoformat(p["payment_date"]).strftime("%d-%m-%Y"), f["flat_number"], f["owner_name"], p)
+        date.fromisoformat(p["payment_date"]).strftime("%d-%m-%Y"), f["flat_number"], f["owner_name"], dict(p))
 
 
 def email_receipt(payment_id: int):
@@ -198,13 +204,20 @@ def email_receipt(payment_id: int):
             try:
                 cfg = mailer.get_cfg(c)
                 pdf = receipt_pdf_for(c, p, f)
-                body = (f"Dear {f['owner_name']},\n\nThank you. We have received Rs. {p['amount']:,.2f} on "
-                        f"{date.fromisoformat(p['payment_date']).strftime('%d %B %Y')} towards the maintenance of flat "
-                        f"{f['flat_number']}.\n\nApplied to: {p['months_covered'] or '-'}\n"
-                        f"Balance outstanding: Rs. {p['balance_after']:,.2f}\n\nYour receipt ({p['receipt_no']}) is attached.\n\n"
-                        f"Regards,\n{cfg['sender_name']}")
-                mailer.send(cfg, to, f"Maintenance receipt {p['receipt_no']} - Flat {f['flat_number']}", body, pdf,
-                            f"{p['receipt_no']}.pdf")
+                received_on = date.fromisoformat(p["payment_date"]).strftime("%d %B %Y")
+                if p["payment_type"] == "other":
+                    body = (f"Dear {f['owner_name']},\n\nThank you. We have received Rs. {p['amount']:,.2f} on "
+                            f"{received_on} for {p['receipt_reason']} for flat {f['flat_number']}.\n\n"
+                            f"Your receipt ({p['receipt_no']}) is attached.\n\nRegards,\n{cfg['sender_name']}")
+                    subject = f"Society receipt {p['receipt_no']} - Flat {f['flat_number']}"
+                else:
+                    body = (f"Dear {f['owner_name']},\n\nThank you. We have received Rs. {p['amount']:,.2f} on "
+                            f"{received_on} towards the maintenance of flat {f['flat_number']}.\n\n"
+                            f"Applied to: {p['months_covered'] or '-'}\n"
+                            f"Balance outstanding: Rs. {p['balance_after']:,.2f}\n\n"
+                            f"Your receipt ({p['receipt_no']}) is attached.\n\nRegards,\n{cfg['sender_name']}")
+                    subject = f"Maintenance receipt {p['receipt_no']} - Flat {f['flat_number']}"
+                mailer.send(cfg, to, subject, body, pdf, f"{p['receipt_no']}.pdf")
                 status, err = "sent", ""
             except Exception as e:  # noqa: BLE001
                 status, err = "failed", str(e)[:300]
@@ -241,7 +254,10 @@ def pay(flat_id: int, d: PayIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depe
             (flat_id, pdate.isoformat(), amount, d.method, d.reference.strip(), d.notes.strip()),
         )
         pid = cur.fetchone()[0]
-        pays = [dict(p) for p in c.execute("SELECT id, payment_date, amount, interest_waived FROM payments WHERE flat_id=?", (flat_id,))]
+        pays = [dict(p) for p in c.execute(
+            "SELECT id, payment_date, amount, interest_waived FROM payments "
+            "WHERE flat_id=? AND payment_type='maintenance'", (flat_id,)
+        )]
         s = ledger.simulate(dict(f), pays, rates, now)
         waived = 0.0
         if d.interest_to_charge is not None:
@@ -264,6 +280,42 @@ def pay(flat_id: int, d: PayIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depe
                    ", ".join(parts), a["balance_after"], pid))
     bg.add_task(email_receipt, pid)
     return {"id": pid, "receipt_no": f"SR-{pid:06d}", "has_email": bool(f["email"].strip())}
+
+
+class OtherPaymentIn(BaseModel):
+    flat_id: int
+    amount: float
+    reason: str
+    method: str
+
+
+@app.post("/api/other-payments")
+def other_payment(d: OtherPaymentIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depends(auth)):
+    f = c.execute("SELECT * FROM flats WHERE id=?", (d.flat_id,)).fetchone()
+    if not f:
+        raise HTTPException(404, "Flat not found")
+    amount = round(d.amount, 2)
+    reason = d.reason.strip()
+    if amount <= 0:
+        raise HTTPException(400, "Amount must be more than zero")
+    if not reason:
+        raise HTTPException(400, "Enter a reason for this payment")
+    if len(reason) > 200:
+        raise HTTPException(400, "Reason must be 200 characters or fewer")
+    if d.method not in METHODS:
+        raise HTTPException(400, "Pick a payment method")
+    payment_date = today().isoformat()
+    with c:
+        cur = c.execute(
+            "INSERT INTO payments (flat_id, payment_date, amount, method, payment_type, receipt_reason) "
+            "VALUES (?,?,?,?,?,?) RETURNING id",
+            (d.flat_id, payment_date, amount, d.method, "other", reason),
+        )
+        pid = cur.fetchone()[0]
+        receipt_no = f"SR-{pid:06d}"
+        c.execute("UPDATE payments SET receipt_no=? WHERE id=?", (receipt_no, pid))
+    bg.add_task(email_receipt, pid)
+    return {"id": pid, "receipt_no": receipt_no, "has_email": bool(f["email"].strip())}
 
 
 @app.get("/api/payments/{pid}")
@@ -301,7 +353,9 @@ def get_settings(c=Depends(conn_dep), _=Depends(auth)):
     cur = max(now.strftime("%Y-%m"), ledger.START)
     r = ledger.rate_for(rates_list(c), cur)
     cfg = mailer.get_cfg(c)
-    has_pay = bool(c.execute("SELECT 1 FROM payments WHERE substr(payment_date,1,7)=?", (cur,)).fetchone())
+    has_pay = bool(c.execute(
+        "SELECT 1 FROM payments WHERE substr(payment_date,1,7)=? AND payment_type='maintenance'", (cur,)
+    ).fetchone())
     return {"amount": r["amount"], "rented_amount": r["rented_amount"], "interest_percent": round(r["interest_rate"] * 100, 2),
             "current_label": label(cur), "next_label": label(ledger.next_ym(cur)), "current_locked": has_pay,
             "email": {"sender": cfg["sender"], "sender_name": cfg["sender_name"], "server": cfg["server"],
@@ -323,7 +377,9 @@ def set_rates(d: RatesIn, c=Depends(conn_dep), _=Depends(auth)):
         raise HTTPException(400, "Interest must be between 0% and 5%")
     cur = max(today().strftime("%Y-%m"), ledger.START)
     if d.apply_from == "current":
-        if c.execute("SELECT 1 FROM payments WHERE substr(payment_date,1,7)=?", (cur,)).fetchone():
+        if c.execute(
+            "SELECT 1 FROM payments WHERE substr(payment_date,1,7)=? AND payment_type='maintenance'", (cur,)
+        ).fetchone():
             raise HTTPException(400, "Payments already exist this month - apply from next month instead")
         eff = cur
     else:

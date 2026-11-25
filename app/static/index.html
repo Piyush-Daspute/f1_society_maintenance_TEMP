@@ -36,6 +36,12 @@ header .month{color:var(--muted);font-size:.95rem}
 .chip b{font-variant-numeric:tabular-nums}
 .iconbtn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 12px}
 .iconbtn:hover{border-color:var(--accent)}
+.tabbar{display:flex;gap:6px;padding:0 clamp(14px,3vw,32px);border-bottom:1px solid var(--line)}
+.tab{border:0;border-bottom:3px solid transparent;background:transparent;padding:10px 14px;color:var(--muted);font-weight:600}
+.tab[aria-selected=true]{border-bottom-color:var(--accent);color:var(--accent)}
+.other-card{max-width:560px;margin:18px auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.other-card h2{font-family:var(--serif);margin:0}
+.other-card .sub{margin-bottom:14px}
 .bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:0 clamp(14px,3vw,32px)}
 .bar i{display:block;height:100%;background:var(--paid);transition:width .4s}
 
@@ -177,14 +183,45 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
     <button class="iconbtn" id="openSettings" aria-label="Settings">⚙ Settings</button>
     <button class="iconbtn" id="logout">Sign out</button>
   </header>
-  <div class="bar" aria-hidden="true"><i id="barfill" style="width:0"></i></div>
-  <div class="legend">
-    <span><i class="dot paid"></i>Paid this month</span>
-    <span><i class="dot partial"></i>Part paid</span>
-    <span><i class="dot unpaid"></i>Not paid yet</span>
-    <span><i class="dot late"></i>Has earlier dues</span>
+  <div class="tabbar" role="tablist" aria-label="Receipts">
+    <button class="tab" id="maintenanceTab" role="tab" aria-selected="true" aria-controls="maintenanceView">Maintenance</button>
+    <button class="tab" id="otherTab" role="tab" aria-selected="false" aria-controls="otherPaymentsView">Other receipts</button>
   </div>
-  <main id="grid"></main>
+  <div id="maintenanceView" role="tabpanel" aria-labelledby="maintenanceTab">
+    <div class="bar" aria-hidden="true"><i id="barfill" style="width:0"></i></div>
+    <div class="legend">
+      <span><i class="dot paid"></i>Paid this month</span>
+      <span><i class="dot partial"></i>Part paid</span>
+      <span><i class="dot unpaid"></i>Not paid yet</span>
+      <span><i class="dot late"></i>Has earlier dues</span>
+    </div>
+    <main id="grid"></main>
+  </div>
+  <div id="otherPaymentsView" role="tabpanel" aria-labelledby="otherTab" class="hidden">
+    <main>
+      <section class="other-card">
+        <h2>Other payment receipt</h2>
+        <div class="sub">Create and email a separate receipt. This won't change maintenance dues.</div>
+        <form id="otherPaymentForm" novalidate>
+          <label class="f" for="otherFlat">Flat number</label>
+          <select id="otherFlat" required></select>
+          <div class="note" id="otherEmailHint"></div>
+          <label class="f" for="otherAmount">Amount received (₹)</label>
+          <input id="otherAmount" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+          <label class="f" for="otherReason">Reason</label>
+          <input id="otherReason" type="text" maxlength="200" placeholder="e.g. Parking charge, repair contribution" required>
+          <label class="f" for="otherMethod">Payment mode</label>
+          <select id="otherMethod">
+            <option value="upi">UPI</option><option value="cash">Cash</option>
+            <option value="bank_transfer">Bank transfer</option><option value="cheque">Cheque</option>
+          </select>
+          <div class="err" id="otherErr" role="alert"></div>
+          <button class="btn" id="otherSubmit" style="width:100%;margin-top:6px">Create &amp; email receipt</button>
+        </form>
+        <div id="otherResult" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
 </div>
 
 <div id="modalRoot"></div>
@@ -198,6 +235,7 @@ const METHOD = {upi: 'UPI', cash: 'Cash', bank_transfer: 'Bank transfer', cheque
 const fdate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'});
 let token = localStorage.getItem('token') || '';
 let pollTimer = null;
+let dashboardFlats = [];
 
 async function api(path, opts = {}) {
   const r = await fetch('/api' + path, {
@@ -226,15 +264,79 @@ $('#loginForm').addEventListener('submit', async e => {
   } catch (err) { $('#loginErr').textContent = err.message; }
 });
 $('#logout').addEventListener('click', showLogin);
+$('#maintenanceTab').addEventListener('click', () => setDashboardTab('maintenance'));
+$('#otherTab').addEventListener('click', () => setDashboardTab('other'));
+$('#otherFlat').addEventListener('change', updateOtherEmailHint);
+
+function otherReceiptStatus(status, email, error) {
+  if (status === 'sent') return `Receipt emailed to ${esc(email)}.`;
+  if (status === 'failed') return `Receipt created, but email failed: ${esc(error || 'unknown error')}.`;
+  if (status === 'no_email') return 'Receipt created. No email is saved for this flat; add one in the flat details to send it.';
+  return 'Receipt created. Emailing…';
+}
+
+async function pollOtherReceipt(id, hasEmail) {
+  if (!hasEmail) return;
+  for (let attempt = 0; attempt < 15; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      const p = await getJSON('/payments/' + id);
+      $('#otherResult .receiptStatus').textContent = otherReceiptStatus(p.email_status, p.email_to, p.email_error);
+      if (p.email_status !== 'pending') return;
+    } catch (e) {
+      $('#otherResult .receiptStatus').textContent = 'Receipt was created, but email status could not be checked.';
+      return;
+    }
+  }
+  $('#otherResult .receiptStatus').textContent = 'Receipt created. Email is still processing; check the flat payment history for status.';
+}
+
+$('#otherPaymentForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('#otherErr').textContent = '';
+  $('#otherResult').innerHTML = '';
+  const amount = parseFloat($('#otherAmount').value);
+  if (!(amount > 0)) { $('#otherErr').textContent = 'Enter the amount received.'; return; }
+  if (!$('#otherReason').value.trim()) { $('#otherErr').textContent = 'Enter a reason for this payment.'; return; }
+  const btn = $('#otherSubmit');
+  btn.disabled = true;
+  btn.textContent = 'Creating…';
+  try {
+    const r = await getJSON('/other-payments', {method: 'POST', body: {
+      flat_id: Number($('#otherFlat').value), amount, reason: $('#otherReason').value,
+      method: $('#otherMethod').value
+    }});
+    $('#otherResult').innerHTML = `<div class="success" style="margin-top:14px">
+      <b>${inr(amount)} recorded · ${esc(r.receipt_no)}</b><br>
+      <span class="receiptStatus">${r.has_email ? 'Emailing receipt…' : otherReceiptStatus('no_email')}</span>
+      <div style="margin-top:8px"><button class="btn ghost small" id="otherPdf">Receipt PDF</button></div></div>`;
+    $('#otherPdf').addEventListener('click', async () => {
+      try {
+        const blob = await (await api(`/payments/${r.id}/receipt.pdf`)).blob();
+        window.open(URL.createObjectURL(blob), '_blank');
+      } catch (err) { toast(err.message); }
+    });
+    $('#otherAmount').value = '';
+    $('#otherReason').value = '';
+    pollOtherReceipt(r.id, r.has_email);
+  } catch (err) {
+    $('#otherErr').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create & email receipt';
+  }
+});
 
 /* ── dashboard ── */
 const STATUS = {paid: ['✓', 'Paid'], partial: ['◐', 'Part paid'], unpaid: ['○', 'Not paid']};
 async function loadGrid() {
   const d = await getJSON('/dashboard');
+  dashboardFlats = d.flats;
+  renderOtherFlats();
   $('#society').textContent = d.society;
   $('#month').textContent = d.month + ' maintenance';
   $('#chipPaid').innerHTML = `<b>${d.paid_count}</b> of ${d.total_flats} flats paid`;
-  $('#chipCollected').innerHTML = `Collected <b>${inr(d.collected)}</b> of ${inr(d.expected)}`;
+  $('#chipCollected').innerHTML = `Collected this month <b>${inr(d.collected)}</b> of ${inr(d.expected)}`;
   $('#barfill').style.width = (d.total_flats ? d.paid_count / d.total_flats * 100 : 0) + '%';
   if (!d.started) {
     $('#grid').innerHTML = `<div class="notice"><b>Billing starts in ${esc(d.start_label)}.</b><br>No payments can be recorded before then.</div>`;
@@ -255,6 +357,31 @@ async function loadGrid() {
       </button>`;
     }).join('')}</div></div>`).join('');
   document.querySelectorAll('.tile').forEach(t => t.addEventListener('click', () => openBook(+t.dataset.id)));
+}
+
+function renderOtherFlats() {
+  const select = $('#otherFlat');
+  if (!select) return;
+  const selected = select.value;
+  select.innerHTML = dashboardFlats.map(f =>
+    `<option value="${f.id}">${esc(f.flat_number)} — ${esc(f.owner_name || 'Owner not set')}</option>`).join('');
+  if (dashboardFlats.some(f => String(f.id) === selected)) select.value = selected;
+  updateOtherEmailHint();
+}
+
+function updateOtherEmailHint() {
+  const flat = dashboardFlats.find(f => String(f.id) === $('#otherFlat').value);
+  $('#otherEmailHint').textContent = flat
+    ? (flat.email ? `Receipt will be emailed to ${flat.email}.` : 'No email is saved for this flat; the receipt will still be created.')
+    : '';
+}
+
+function setDashboardTab(tab) {
+  const other = tab === 'other';
+  $('#maintenanceTab').setAttribute('aria-selected', String(!other));
+  $('#otherTab').setAttribute('aria-selected', String(other));
+  $('#maintenanceView').classList.toggle('hidden', other);
+  $('#otherPaymentsView').classList.toggle('hidden', !other);
 }
 
 /* ── book panel ── */
@@ -353,10 +480,13 @@ function renderHistory() {
     ? `<div class="empty">No payments yet.<br>Records start from ${esc(new Date(book.d.start + 'T00:00:00').toLocaleDateString('en-IN', {month: 'long', year: 'numeric'}))}.</div>`
     : list.map(p => {
       const em = {sent: ['sent', '✓ Emailed'], failed: ['failed', '✗ Email failed'], pending: ['pending', '… Sending'], no_email: ['', 'No email saved']}[p.email_status] || ['', p.email_status];
+      const details = p.payment_type === 'other'
+        ? `Other payment · ${esc(p.receipt_reason || '—')}`
+        : `${esc(p.months_covered || '—')}${p.interest_applied > 0 ? ` · interest ${inr(p.interest_applied)}` : ''}${p.interest_waived > 0 ? ` · waived ${inr(p.interest_waived)}` : ''}`;
       return `<div class="h">
         <div class="top"><span>${fdate(p.payment_date)}</span><span>${inr(p.amount)}</span></div>
         <div class="meta">${esc(p.receipt_no)} · ${esc(METHOD[p.method] || p.method)}${p.reference ? ' · ' + esc(p.reference) : ''}</div>
-        <div class="meta">${esc(p.months_covered || '—')}${p.interest_applied > 0 ? ` · interest ${inr(p.interest_applied)}` : ''}${p.interest_waived > 0 ? ` · waived ${inr(p.interest_waived)}` : ''}</div>
+        <div class="meta">${details}</div>
         ${p.notes ? `<div class="meta">“${esc(p.notes)}”</div>` : ''}
         <div class="acts"><span class="em ${em[0]}" ${p.email_error ? `title="${esc(p.email_error)}"` : ''}>${em[1]}</span>
           <button class="btn ghost small" data-pdf="${p.id}" data-no="${esc(p.receipt_no)}">Receipt PDF</button>
