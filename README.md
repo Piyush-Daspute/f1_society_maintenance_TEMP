@@ -58,6 +58,22 @@ intentionally does not import the existing local `society.db`.
    **Preview**. Use a separate Supabase project or database for Preview if you
    do not want test data mixed with production.
 
+### Keep the Supabase project active
+
+The app's `/healthz` endpoint runs `SELECT 1` against its configured database.
+The **Supabase keepalive** GitHub Actions workflow calls this endpoint daily:
+
+1. In the GitHub repository, open **Settings > Secrets and variables > Actions
+   > Variables** and add `APP_BASE_URL` with the Vercel production URL
+   (for example, `https://your-app.vercel.app`, without a trailing slash).
+2. Open **Actions** and enable workflows if prompted.
+3. Run **Supabase keepalive** once with **Run workflow** to verify it. Scheduled
+   runs occur daily at 03:30 UTC (09:00 India time).
+
+The workflow fails visibly if the URL is missing or the database check fails.
+This best-effort ping is not a guarantee against Supabase pausing a project;
+review Supabase's current Free plan inactivity policy.
+
 ### 3. Local environment variables
 
 Never commit `.env` or `.env.*.local`. For local development, copy
