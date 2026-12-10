@@ -442,3 +442,18 @@ def healthz():
         return {"ok": True}
     finally:
         conn.close()
+
+
+@app.get("/about")
+def about():
+    return FileResponse(STATIC / "about.html")
+
+
+@app.get("/privacy")
+def privacy():
+    return FileResponse(STATIC / "privacy.html")
+
+
+@app.get("/terms")
+def terms():
+    return FileResponse(STATIC / "terms.html")
