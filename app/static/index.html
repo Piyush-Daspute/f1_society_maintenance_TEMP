@@ -348,8 +348,8 @@ async function loadGrid() {
     <div class="floor"><div class="lab">Floor ${fl}</div><div class="row">${floors[fl].map(f => {
       const [ic, tx] = STATUS[f.status];
       return `<button class="tile ${f.status} ${f.overdue ? 'late' : ''}" data-id="${f.id}"
-         aria-label="Flat ${esc(f.flat_number)}, ${esc(f.owner_name)}, ${tx}${f.overdue ? ', has earlier dues ' + inr(f.arrears) : ''}">
-        ${f.overdue ? `<span class="late-badge">Due ${inr(f.total_due)}</span>` : ''}
+         aria-label="Flat ${esc(f.flat_number)}, ${esc(f.owner_name)}, ${tx}${f.overdue ? ', has earlier dues ' + inr(f.arrears) + (f.interest_due > 0 ? ', calculated interest ' + inr(f.interest_due) : '') : ''}">
+        ${f.overdue ? `<span class="late-badge">Maint. ${inr(f.maintenance_due)}</span>` : ''}
         ${f.is_rented ? '<span class="rent">rented</span>' : ''}
         <span class="no">${esc(f.flat_number)}</span>
         <span class="own">${esc(f.owner_name) || '—'}</span>
@@ -415,17 +415,17 @@ function renderBook() {
         ${s.arrears > 0 ? `<div class="late"><span>Earlier months unpaid</span><span>${inr(s.arrears)}</span></div>` : ''}
         ${hasInt ? `<div class="late"><span>Interest accrued</span><span>${inr(s.interest_due)}</span></div>` : ''}
         ${s.credit > 0 ? `<div><span>Advance credit</span><span>${inr(s.credit)}</span></div>` : ''}
-        <div class="tot"><span>Total payable now</span><span id="totalNow">${inr(s.total_due)}</span></div>
+        <div class="tot"><span>Maintenance due</span><span id="totalNow">${inr(s.maintenance_due)}</span></div>
       </div>
 
       <form id="payForm" novalidate>
         <div class="interest ${hasInt ? '' : 'none'}">
-          <label for="intIn">Interest to charge on this payment</label>
-          <input id="intIn" type="number" min="0" max="${s.interest_due}" step="0.01" value="${s.interest_due}" ${hasInt ? '' : 'disabled'}>
-          <div class="note" id="intNote">${hasInt ? `Calculated: ${inr(s.interest_due)}. Lower it to waive some or all.` : 'No interest due.'}</div>
+          <label class="check"><input id="includeInterest" type="checkbox" ${hasInt ? '' : 'disabled'}>
+            Add calculated interest to this payment (${inr(s.interest_due)})</label>
+          <div class="note" id="intNote">${hasInt ? 'Interest is calculated separately and is not included by default.' : 'No interest due.'}</div>
         </div>
         <label class="f" for="amtIn">Amount received (₹)</label>
-        <input id="amtIn" type="number" min="1" step="0.01" inputmode="decimal" value="${s.total_due || ''}" required>
+        <input id="amtIn" type="number" min="1" step="0.01" inputmode="decimal" value="${s.maintenance_due || ''}" required>
         <div class="grid2">
           <div><label class="f" for="dateIn">Date received</label>
             <input id="dateIn" type="date" value="${d.today}" min="${d.start}" max="${d.today}" required></div>
@@ -575,17 +575,18 @@ function wireBook() {
     document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
   }));
 
-  // interest override → keeps the suggested amount in step until the admin types their own amount
+  // Keep the suggested amount in sync with the optional interest choice.
   const maintDue = s.maintenance_due;
   const syncAmount = () => {
-    const i = Math.min(Math.max(parseFloat($('#intIn').value) || 0, 0), s.interest_due);
-    const waived = Math.round((s.interest_due - i) * 100) / 100;
+    const includeInterest = $('#includeInterest').checked;
+    const suggested = maintDue + (includeInterest ? s.interest_due : 0);
     $('#intNote').textContent = s.interest_due > 0
-      ? (waived > 0 ? `Waiving ${inr(waived)} of ${inr(s.interest_due)} interest.` : `Calculated: ${inr(s.interest_due)}. Lower it to waive some or all.`) : 'No interest due.';
-    $('#totalNow').textContent = inr(maintDue + i);
-    if (!book.amountTouched) $('#amtIn').value = Math.round((maintDue + i) * 100) / 100 || '';
+      ? (includeInterest ? `Including ${inr(s.interest_due)} calculated interest in this payment.` : 'Interest stays calculated separately and is not included in this payment.')
+      : 'No interest due.';
+    $('#totalNow').textContent = inr(suggested);
+    if (!book.amountTouched) $('#amtIn').value = Math.round(suggested * 100) / 100 || '';
   };
-  $('#intIn').addEventListener('input', syncAmount);
+  $('#includeInterest').addEventListener('change', syncAmount);
   $('#amtIn').addEventListener('input', () => { book.amountTouched = true; });
 
   $('#payForm').addEventListener('submit', async e => {
@@ -598,7 +599,7 @@ function wireBook() {
       if (ownerDirty()) await saveOwner();   // so the receipt goes to what's on screen
       const r = await getJSON(`/flats/${book.id}/pay`, {method: 'POST', body: {
         amount, payment_date: $('#dateIn').value, method: book.method,
-        interest_to_charge: s.interest_due > 0 ? (parseFloat($('#intIn').value) || 0) : null,
+        include_interest: $('#includeInterest').checked,
         reference: $('#refIn').value, notes: $('#noteIn').value}});
       book.result = r;
       await refreshBook();

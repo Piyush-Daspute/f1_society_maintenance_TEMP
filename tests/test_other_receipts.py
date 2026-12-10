@@ -96,6 +96,7 @@ class OtherReceiptTests(unittest.TestCase):
             db.DB_PATH = regular_path
         self.assertIn("payment_type", columns)
         self.assertIn("receipt_reason", columns)
+        self.assertIn("interest_included", columns)
 
     def test_both_receipt_layouts_fit_on_one_page(self):
         common = {

@@ -99,7 +99,7 @@ def rates_list(c):
 
 def flat_state(c, flat, rates, now):
     pays = [dict(p) for p in c.execute(
-        "SELECT id, payment_date, amount, interest_waived FROM payments "
+        "SELECT id, payment_date, amount, interest_waived, interest_included FROM payments "
         "WHERE flat_id=? AND payment_type='maintenance'", (flat["id"],)
     )]
     return ledger.simulate(dict(flat), pays, rates, now)
@@ -126,7 +126,8 @@ def dashboard(c=Depends(conn_dep), _=Depends(auth)):
         out.append({"id": f["id"], "flat_number": f["flat_number"], "floor": f["floor"], "owner_name": f["owner_name"],
                     "email": f["email"],
                     "is_rented": bool(f["is_rented"]), "status": st, "overdue": s.get("overdue", False),
-                    "total_due": s.get("total_due", 0), "current_remaining": s.get("current_remaining", 0),
+                    "total_due": s.get("maintenance_due", 0), "current_remaining": s.get("current_remaining", 0),
+                    "maintenance_due": s.get("maintenance_due", 0), "interest_due": s.get("interest_due", 0),
                     "arrears": s.get("arrears", 0)})
     return {"society": SOCIETY, "month": label(cur), "started": cur >= ledger.START, "start_label": label(ledger.START),
             "flats": out, "paid_count": paid_n, "total_flats": len(out), "expected": expected, "collected": collected}
@@ -136,7 +137,8 @@ def dashboard(c=Depends(conn_dep), _=Depends(auth)):
 def payment_row(r):
     return {k: r[k] for k in ("id", "receipt_no", "payment_date", "amount", "maintenance_applied", "interest_applied",
                               "interest_waived", "advance", "months_covered", "balance_after", "method", "reference",
-                              "notes", "email_status", "email_error", "email_to", "payment_type", "receipt_reason")}
+                              "notes", "email_status", "email_error", "email_to", "payment_type", "receipt_reason",
+                              "interest_included")}
 
 
 @app.get("/api/flats/{flat_id}")
@@ -180,6 +182,7 @@ class PayIn(BaseModel):
     amount: float
     payment_date: str
     method: str
+    include_interest: bool = False
     interest_to_charge: float | None = None  # admin's override, asked BEFORE recording
     reference: str = ""
     notes: str = ""
@@ -249,18 +252,18 @@ def pay(flat_id: int, d: PayIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depe
 
     with c:
         cur = c.execute(
-            "INSERT INTO payments (flat_id, payment_date, amount, method, reference, notes) "
-            "VALUES (?,?,?,?,?,?) RETURNING id",
-            (flat_id, pdate.isoformat(), amount, d.method, d.reference.strip(), d.notes.strip()),
+            "INSERT INTO payments (flat_id, payment_date, amount, method, interest_included, reference, notes) "
+            "VALUES (?,?,?,?,?,?,?) RETURNING id",
+            (flat_id, pdate.isoformat(), amount, d.method, int(d.include_interest), d.reference.strip(), d.notes.strip()),
         )
         pid = cur.fetchone()[0]
         pays = [dict(p) for p in c.execute(
-            "SELECT id, payment_date, amount, interest_waived FROM payments "
+            "SELECT id, payment_date, amount, interest_waived, interest_included FROM payments "
             "WHERE flat_id=? AND payment_type='maintenance'", (flat_id,)
         )]
         s = ledger.simulate(dict(f), pays, rates, now)
         waived = 0.0
-        if d.interest_to_charge is not None:
+        if d.include_interest and d.interest_to_charge is not None:
             owed = s["alloc"][pid]["pool_before"]
             chosen = min(max(round(d.interest_to_charge, 2), 0.0), owed)
             waived = round(owed - chosen, 2)
@@ -274,9 +277,11 @@ def pay(flat_id: int, d: PayIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depe
             parts = ["Interest only"]
         if a["advance"] > 0:
             parts.append(f"Advance credit Rs. {a['advance']:,.2f}")
-        c.execute("""UPDATE payments SET receipt_no=?, maintenance_applied=?, interest_applied=?, interest_waived=?, advance=?,
+        c.execute("""UPDATE payments SET receipt_no=?, maintenance_applied=?, interest_applied=?, interest_waived=?,
+                     interest_included=?, advance=?,
                      months_covered=?, balance_after=? WHERE id=?""",
-                  (f"SR-{pid:06d}", a["maintenance_applied"], a["interest_applied"], a["interest_waived"], a["advance"],
+                  (f"SR-{pid:06d}", a["maintenance_applied"], a["interest_applied"], a["interest_waived"],
+                   int(d.include_interest), a["advance"],
                    ", ".join(parts), a["balance_after"], pid))
     bg.add_task(email_receipt, pid)
     return {"id": pid, "receipt_no": f"SR-{pid:06d}", "has_email": bool(f["email"].strip())}

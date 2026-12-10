@@ -142,8 +142,11 @@ durable queue or a dedicated email function.
   grey = not paid, and a red badge marks earlier dues.
 - **Monthly collection:** counts only maintenance paid toward the current
   month's charge, not the full amount of a payment covering multiple months.
-- **Payments:** interest is cleared first, then the oldest unpaid month; excess
-  becomes advance credit.
+- **Payments:** calculated interest is shown separately and is not included by
+  default. The payment form has an opt-in checkbox to include it; when selected,
+  interest is cleared first, then the oldest unpaid maintenance month. Without
+  it, payments go to the oldest unpaid maintenance month and accrued interest
+  remains calculated and outstanding. Excess becomes advance credit.
 - **Receipts:** maintenance receipts and separate other-payment receipts can
   be opened as PDFs and emailed over SMTP. Other receipts use the same
   sequential receipt numbers but do not change maintenance balances.

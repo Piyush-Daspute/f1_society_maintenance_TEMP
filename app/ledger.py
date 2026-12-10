@@ -2,8 +2,9 @@
 
 Rules (kept deliberately simple):
   * A charge is added on the 1st of every month, starting START.
-  * A payment clears accrued interest first, then the oldest unpaid month (FIFO).
-    Anything left over becomes advance credit and is used against later months.
+  * A payment optionally clears accrued interest first, then the oldest unpaid
+    month (FIFO). If interest is not included, the payment goes to maintenance
+    and the calculated interest remains outstanding.
   * At the END of every month that has closed, interest is charged on whatever
     is still unpaid (unpaid maintenance + unpaid interest, i.e. compounding).
     Pay inside the month and no interest is ever charged.
@@ -57,11 +58,11 @@ def simulate(flat, payments, rates, today):
 
         for p in by_month.get(ym, []):
             pool_before = pool
-            waive = min(max(float(p["interest_waived"] or 0), 0.0), pool)
-            pool = round(pool - waive, 2)
             pay = round(float(p["amount"]), 2)
-
-            ip = min(pay, pool)
+            interest_included = bool(p.get("interest_included", True))
+            waive = min(max(float(p["interest_waived"] or 0), 0.0), pool) if interest_included else 0.0
+            pool = round(pool - waive, 2)
+            ip = min(pay, pool) if interest_included else 0.0
             pool = round(pool - ip, 2)
             pay = round(pay - ip, 2)
 
@@ -109,7 +110,7 @@ def simulate(flat, payments, rates, today):
         "arrears": arrears,
         "interest_due": round(pool, 2),
         "maintenance_due": maint_total,
-        "total_due": round(maint_total + pool, 2),
+        "total_due": maint_total,
         "credit": credit,
         "overdue": arrears > 0 or pool > 0,
         "alloc": alloc,

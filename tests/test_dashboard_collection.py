@@ -42,7 +42,7 @@ class DashboardCollectionTests(unittest.TestCase):
                 )
                 dashboard = main.dashboard(conn, True)
 
-            self.assertEqual(dashboard["collected"], 2955)
+            self.assertEqual(dashboard["collected"], 3000)
         finally:
             conn.close()
 

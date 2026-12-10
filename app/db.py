@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS payments (
   id INTEGER PRIMARY KEY, flat_id INTEGER NOT NULL REFERENCES flats(id),
   receipt_no TEXT, payment_date TEXT NOT NULL, amount REAL NOT NULL,
   maintenance_applied REAL NOT NULL DEFAULT 0, interest_applied REAL NOT NULL DEFAULT 0,
-  interest_waived REAL NOT NULL DEFAULT 0, advance REAL NOT NULL DEFAULT 0,
+  interest_waived REAL NOT NULL DEFAULT 0, interest_included INTEGER NOT NULL DEFAULT 1,
+  advance REAL NOT NULL DEFAULT 0,
   months_covered TEXT NOT NULL DEFAULT '', balance_after REAL NOT NULL DEFAULT 0,
   method TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
   email_status TEXT NOT NULL DEFAULT 'pending', email_error TEXT NOT NULL DEFAULT '',
@@ -40,7 +41,8 @@ CREATE TABLE IF NOT EXISTS payments (
   receipt_no TEXT, payment_date TEXT NOT NULL, amount DOUBLE PRECISION NOT NULL,
   maintenance_applied DOUBLE PRECISION NOT NULL DEFAULT 0,
   interest_applied DOUBLE PRECISION NOT NULL DEFAULT 0,
-  interest_waived DOUBLE PRECISION NOT NULL DEFAULT 0, advance DOUBLE PRECISION NOT NULL DEFAULT 0,
+  interest_waived DOUBLE PRECISION NOT NULL DEFAULT 0, interest_included INTEGER NOT NULL DEFAULT 1,
+  advance DOUBLE PRECISION NOT NULL DEFAULT 0,
   months_covered TEXT NOT NULL DEFAULT '', balance_after DOUBLE PRECISION NOT NULL DEFAULT 0,
   method TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '',
   email_status TEXT NOT NULL DEFAULT 'pending', email_error TEXT NOT NULL DEFAULT '',
@@ -151,6 +153,8 @@ def init_db():
             conn.execute("ALTER TABLE payments ADD COLUMN payment_type TEXT NOT NULL DEFAULT 'maintenance'")
         if "receipt_reason" not in columns:
             conn.execute("ALTER TABLE payments ADD COLUMN receipt_reason TEXT NOT NULL DEFAULT ''")
+        if "interest_included" not in columns:
+            conn.execute("ALTER TABLE payments ADD COLUMN interest_included INTEGER NOT NULL DEFAULT 1")
         with conn:
             if not conn.execute("SELECT 1 FROM rates").fetchone():
                 conn.execute("INSERT INTO rates VALUES ('2026-10', 3000, 3200, 0.015)")
