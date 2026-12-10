@@ -34,7 +34,7 @@ if APP_ENV == "production":
         raise RuntimeError("ADMIN_PASSWORD must be changed in production")
 SECRET = (SECRET_KEY or "srinidhi|" + ADMIN_PASS).encode()
 METHODS = {"cash", "upi", "bank_transfer", "cheque"}
-EMAIL_RE = re.compile(r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 app = FastAPI(title="Srinidhi Society Maintenance")
 db.init_db()
@@ -206,16 +206,16 @@ def email_receipt(payment_id: int):
                 pdf = receipt_pdf_for(c, p, f)
                 received_on = date.fromisoformat(p["payment_date"]).strftime("%d %B %Y")
                 if p["payment_type"] == "other":
-                    body = (f"Dear {f['owner_name']},\\n\\nThank you. We have received Rs. {p['amount']:,.2f} on "
-                            f"{received_on} for {p['receipt_reason']} for flat {f['flat_number']}.\\n\\n"
-                            f"Your receipt ({p['receipt_no']}) is attached.\\n\\nRegards,\\n{cfg['sender_name']}")
+                    body = (f"Dear {f['owner_name']},\n\nThank you. We have received Rs. {p['amount']:,.2f} on "
+                            f"{received_on} for {p['receipt_reason']} for flat {f['flat_number']}.\n\n"
+                            f"Your receipt ({p['receipt_no']}) is attached.\n\nRegards,\n{cfg['sender_name']}")
                     subject = f"Society receipt {p['receipt_no']} - Flat {f['flat_number']}"
                 else:
-                    body = (f"Dear {f['owner_name']},\\n\\nThank you. We have received Rs. {p['amount']:,.2f} on "
-                            f"{received_on} towards the maintenance of flat {f['flat_number']}.\\n\\n"
-                            f"Applied to: {p['months_covered'] or '-'}\\n"
-                            f"Balance outstanding: Rs. {p['balance_after']:,.2f}\\n\\n"
-                            f"Your receipt ({p['receipt_no']}) is attached.\\n\\nRegards,\\n{cfg['sender_name']}")
+                    body = (f"Dear {f['owner_name']},\n\nThank you. We have received Rs. {p['amount']:,.2f} on "
+                            f"{received_on} towards the maintenance of flat {f['flat_number']}.\n\n"
+                            f"Applied to: {p['months_covered'] or '-'}\n"
+                            f"Balance outstanding: Rs. {p['balance_after']:,.2f}\n\n"
+                            f"Your receipt ({p['receipt_no']}) is attached.\n\nRegards,\n{cfg['sender_name']}")
                     subject = f"Maintenance receipt {p['receipt_no']} - Flat {f['flat_number']}"
                 mailer.send(cfg, to, subject, body, pdf, f"{p['receipt_no']}.pdf")
                 status, err = "sent", ""
@@ -434,6 +434,16 @@ def index():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/healthz")
+def healthz():
+    conn = db.connect()
+    try:
+        conn.execute("SELECT 1").fetchone()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
 @app.get("/about")
 def about():
     return FileResponse(STATIC / "about.html")
@@ -447,13 +457,3 @@ def privacy():
 @app.get("/terms")
 def terms():
     return FileResponse(STATIC / "terms.html")
-
-
-@app.get("/healthz")
-def healthz():
-    conn = db.connect()
-    try:
-        conn.execute("SELECT 1").fetchone()
-        return {"ok": True}
-    finally:
-        conn.close()
