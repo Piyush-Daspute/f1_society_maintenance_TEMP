@@ -6,7 +6,7 @@ import json
 import os
 import re
 import time
-from datetime import date, datetime
+from datetime import date
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -18,6 +18,13 @@ from fastapi.responses import FileResponse, Response  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from app import db, ledger, mailer  # noqa: E402
+from app.payment_service import (
+    month_label,
+    payment_rates,
+    record_maintenance_payment,
+    record_other_payment,
+    society_today,
+)  # noqa: E402
 from app.receipt_pdf import build_receipt  # noqa: E402
 
 SOCIETY = os.getenv("SOCIETY_NAME", "Srinidhi Society")
@@ -41,15 +48,11 @@ db.init_db()
 
 
 def today():
-    try:
-        from zoneinfo import ZoneInfo
-        return datetime.now(ZoneInfo(os.getenv("TZ_NAME", "Asia/Kolkata"))).date()
-    except Exception:
-        return date.today()
+    return society_today()
 
 
 def label(ym):
-    return date(int(ym[:4]), int(ym[5:]), 1).strftime("%B %Y")
+    return month_label(ym)
 
 
 # ── auth (tiny signed token, no extra libraries) ─────────────────────────────
@@ -68,6 +71,11 @@ def auth(authorization: str = Header(default="")):
     except Exception:
         pass
     raise HTTPException(401, "Please sign in again")
+
+
+from app.bank_import.routes import router as bank_import_router  # noqa: E402
+
+app.include_router(bank_import_router, dependencies=[Depends(auth)])
 
 
 def conn_dep():
@@ -94,7 +102,7 @@ def login(d: Login):
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 def rates_list(c):
-    return [dict(r) for r in c.execute("SELECT * FROM rates ORDER BY effective_from")]
+    return payment_rates(c)
 
 
 def flat_state(c, flat, rates, now):
@@ -194,13 +202,13 @@ def receipt_pdf_for(c, p, f):
         date.fromisoformat(p["payment_date"]).strftime("%d-%m-%Y"), f["flat_number"], f["owner_name"], dict(p))
 
 
-def email_receipt(payment_id: int):
+def email_receipt(payment_id: int, recipient_email: str | None = None):
     """Runs in the background after the response is sent. Never raises."""
     c = db.connect()
     try:
         p = c.execute("SELECT * FROM payments WHERE id=?", (payment_id,)).fetchone()
         f = c.execute("SELECT * FROM flats WHERE id=?", (p["flat_id"],)).fetchone()
-        to = (f["email"] or "").strip()
+        to = (recipient_email if recipient_email is not None else f["email"] or "").strip()
         if not to:
             status, err = "no_email", ""
         else:
@@ -226,6 +234,7 @@ def email_receipt(payment_id: int):
                 status, err = "failed", str(e)[:300]
         with c:
             c.execute("UPDATE payments SET email_status=?, email_error=?, email_to=? WHERE id=?", (status, err, to, payment_id))
+        return {"status": status, "error": err, "email_to": to}
     finally:
         c.close()
 
@@ -251,38 +260,13 @@ def pay(flat_id: int, d: PayIn, bg: BackgroundTasks, c=Depends(conn_dep), _=Depe
         raise HTTPException(400, "Amount must be more than zero")
 
     with c:
-        cur = c.execute(
-            "INSERT INTO payments (flat_id, payment_date, amount, method, interest_included, reference, notes) "
-            "VALUES (?,?,?,?,?,?,?) RETURNING id",
-            (flat_id, pdate.isoformat(), amount, d.method, int(d.include_interest), d.reference.strip(), d.notes.strip()),
+        pid = record_maintenance_payment(
+            c, flat_id=flat_id, flat=f, amount=amount, payment_date=pdate,
+            method=d.method, now=now, rates=rates,
+            include_interest=d.include_interest,
+            interest_to_charge=d.interest_to_charge,
+            reference=d.reference, notes=d.notes,
         )
-        pid = cur.fetchone()[0]
-        pays = [dict(p) for p in c.execute(
-            "SELECT id, payment_date, amount, interest_waived, interest_included FROM payments "
-            "WHERE flat_id=? AND payment_type='maintenance'", (flat_id,)
-        )]
-        s = ledger.simulate(dict(f), pays, rates, now)
-        waived = 0.0
-        if d.include_interest and d.interest_to_charge is not None:
-            owed = s["alloc"][pid]["pool_before"]
-            chosen = min(max(round(d.interest_to_charge, 2), 0.0), owed)
-            waived = round(owed - chosen, 2)
-            for p in pays:
-                if p["id"] == pid:
-                    p["interest_waived"] = waived
-            s = ledger.simulate(dict(f), pays, rates, now)
-        a = s["alloc"][pid]
-        parts = [label(m) for m in a["covered"]] + [label(m) + " (part)" for m in a["partial"]]
-        if a["interest_applied"] > 0 and not parts:
-            parts = ["Interest only"]
-        if a["advance"] > 0:
-            parts.append(f"Advance credit Rs. {a['advance']:,.2f}")
-        c.execute("""UPDATE payments SET receipt_no=?, maintenance_applied=?, interest_applied=?, interest_waived=?,
-                     interest_included=?, advance=?,
-                     months_covered=?, balance_after=? WHERE id=?""",
-                  (f"SR-{pid:06d}", a["maintenance_applied"], a["interest_applied"], a["interest_waived"],
-                   int(d.include_interest), a["advance"],
-                   ", ".join(parts), a["balance_after"], pid))
     bg.add_task(email_receipt, pid)
     return {"id": pid, "receipt_no": f"SR-{pid:06d}", "has_email": bool(f["email"].strip())}
 
@@ -311,14 +295,11 @@ def other_payment(d: OtherPaymentIn, bg: BackgroundTasks, c=Depends(conn_dep), _
         raise HTTPException(400, "Pick a payment method")
     payment_date = today().isoformat()
     with c:
-        cur = c.execute(
-            "INSERT INTO payments (flat_id, payment_date, amount, method, payment_type, receipt_reason) "
-            "VALUES (?,?,?,?,?,?) RETURNING id",
-            (d.flat_id, payment_date, amount, d.method, "other", reason),
+        pid = record_other_payment(
+            c, flat_id=d.flat_id, amount=amount, payment_date=date.fromisoformat(payment_date),
+            method=d.method, reason=reason,
         )
-        pid = cur.fetchone()[0]
-        receipt_no = f"SR-{pid:06d}"
-        c.execute("UPDATE payments SET receipt_no=? WHERE id=?", (receipt_no, pid))
+    receipt_no = f"SR-{pid:06d}"
     bg.add_task(email_receipt, pid)
     return {"id": pid, "receipt_no": receipt_no, "has_email": bool(f["email"].strip())}
 

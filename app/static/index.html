@@ -42,6 +42,32 @@ header .month{color:var(--muted);font-size:.95rem}
 .other-card{max-width:560px;margin:18px auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
 .other-card h2{font-family:var(--serif);margin:0}
 .other-card .sub{margin-bottom:14px}
+.bank-wrap{max-width:1200px;margin:18px auto;padding:0 clamp(14px,3vw,32px) 40px}
+.bank-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.bank-card h2,.bank-card h3{font-family:var(--serif);margin:0 0 8px}
+.bank-controls,.bank-actions,.bank-map-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bank-controls>*{flex:1;min-width:150px}
+.bank-actions{margin-top:10px}
+.bank-error{color:var(--late);min-height:1.2em;margin-top:8px}
+.bank-item{border-top:1px solid var(--line);padding:14px 0}
+.bank-item:first-child{border-top:0}
+.bank-item-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bank-meta{color:var(--muted);font-size:.84rem;margin:5px 0}
+.bank-description{white-space:pre-wrap;overflow-wrap:anywhere;max-height:18rem;overflow:auto}
+.bank-correction{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+.bank-correction label{display:flex;flex-direction:column;gap:3px;color:var(--muted);font-size:.78rem}
+.bank-correction input,.bank-correction select{min-width:0}
+.bank-map-row{margin-top:8px}
+.bank-map-row select{flex:1;min-width:140px}
+.bank-map-row .btn{flex:none}
+.bank-map-entry{border-top:1px solid var(--line);padding:10px 0}
+.bank-map-entry:first-child{border-top:0}
+.bank-map-entry .bank-map-row>*{min-width:120px}
+.bank-status{font-weight:700}
+.bank-status.pending{color:var(--part)}
+.bank-status.parse_error,.bank-status.duplicate_candidate{color:var(--late)}
+.bank-status.approved{color:var(--paid)}
+.bank-note{font-size:.82rem;color:var(--muted)}
 .bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:0 clamp(14px,3vw,32px)}
 .bar i{display:block;height:100%;background:var(--paid);transition:width .4s}
 
@@ -186,6 +212,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
   <div class="tabbar" role="tablist" aria-label="Receipts">
     <button class="tab" id="maintenanceTab" role="tab" aria-selected="true" aria-controls="maintenanceView">Maintenance</button>
     <button class="tab" id="otherTab" role="tab" aria-selected="false" aria-controls="otherPaymentsView">Other receipts</button>
+    <button class="tab" id="bankTab" role="tab" aria-selected="false" aria-controls="bankImportView">Bank statements</button>
   </div>
   <div id="maintenanceView" role="tabpanel" aria-labelledby="maintenanceTab">
     <div class="bar" aria-hidden="true"><i id="barfill" style="width:0"></i></div>
@@ -222,6 +249,50 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
       </section>
     </main>
   </div>
+  <div id="bankImportView" role="tabpanel" aria-labelledby="bankTab" class="hidden">
+    <main class="bank-wrap">
+      <section class="bank-card">
+        <h2>Bank statement transactions</h2>
+        <div class="sub">Upload an Excel or PDF statement. Scanned PDFs are read with local OCR; uncertain fields are held for review. Uploading and approving are separate steps; receipt delivery is also explicit.</div>
+        <form id="bankUploadForm" class="bank-actions">
+          <input id="bankStatementFile" type="file" accept=".xlsx,.xls,.pdf" required>
+          <button class="btn" type="submit">Upload statement</button>
+        </form>
+        <div id="bankUploadSummary" class="bank-note" role="status"></div>
+        <details class="bank-note"><summary>Import history</summary><div id="bankImportHistory"></div></details>
+        <div id="bankError" class="bank-error" role="alert"></div>
+      </section>
+      <section class="bank-card">
+        <h3>Imported transactions</h3>
+        <div class="bank-controls">
+          <select id="bankFilter" aria-label="Transaction status">
+            <option value="">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="duplicate_candidate">Duplicate candidates</option>
+            <option value="parse_error">Parse errors</option>
+            <option value="processed">Processed / ignored</option>
+          </select>
+          <input id="bankSearch" type="text" placeholder="Search remitter, UTR, or flat" aria-label="Search bank transactions">
+          <button class="btn ghost" id="bankPrevious" disabled>Previous</button>
+          <button class="btn ghost" id="bankNext" disabled>Next</button>
+          <button class="btn ghost" id="bankRefresh">Refresh</button>
+        </div>
+        <div id="bankTransactions" aria-live="polite"></div>
+      </section>
+      <section class="bank-card">
+        <h3>Sender-to-flat mappings</h3>
+        <div class="bank-note">Mappings suggest a flat only. They never approve a payment. Receipts always use the selected flat’s saved email.</div>
+        <form id="bankMappingForm">
+          <div class="bank-controls">
+            <input id="bankMappingName" type="text" maxlength="160" placeholder="Remitter name" required>
+            <select id="bankMappingFlat" required aria-label="Flat for sender mapping"></select>
+            <button class="btn" type="submit">Add mapping</button>
+          </div>
+        </form>
+        <div id="bankMappings"></div>
+      </section>
+    </main>
+  </div>
 </div>
 
 <div id="modalRoot"></div>
@@ -230,6 +301,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const bankDiagnostic = value => String(value || '').replaceAll('_', ' ').replaceAll(/\s+/g, ' ').trim();
 const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN', {minimumFractionDigits: 0, maximumFractionDigits: 2});
 const METHOD = {upi: 'UPI', cash: 'Cash', bank_transfer: 'Bank transfer', cheque: 'Cheque'};
 const fdate = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'});
@@ -266,6 +338,10 @@ $('#loginForm').addEventListener('submit', async e => {
 $('#logout').addEventListener('click', showLogin);
 $('#maintenanceTab').addEventListener('click', () => setDashboardTab('maintenance'));
 $('#otherTab').addEventListener('click', () => setDashboardTab('other'));
+$('#bankTab').addEventListener('click', () => {
+  setDashboardTab('bank');
+  loadBankImport();
+});
 $('#otherFlat').addEventListener('change', updateOtherEmailHint);
 
 function otherReceiptStatus(status, email, error) {
@@ -377,12 +453,420 @@ function updateOtherEmailHint() {
 }
 
 function setDashboardTab(tab) {
-  const other = tab === 'other';
-  $('#maintenanceTab').setAttribute('aria-selected', String(!other));
-  $('#otherTab').setAttribute('aria-selected', String(other));
-  $('#maintenanceView').classList.toggle('hidden', other);
-  $('#otherPaymentsView').classList.toggle('hidden', !other);
+  const views = {
+    maintenance: ['maintenanceTab', 'maintenanceView'],
+    other: ['otherTab', 'otherPaymentsView'],
+    bank: ['bankTab', 'bankImportView']
+  };
+  Object.entries(views).forEach(([name, [button, view]]) => {
+    const active = name === tab;
+    $('#' + button).setAttribute('aria-selected', String(active));
+    $('#' + view).classList.toggle('hidden', !active);
+  });
 }
+
+/* ── bank import review ── */
+let bankPreviewCount = null;
+let bankLoading = false;
+let bankOffset = 0;
+function setBankError(message = '') { $('#bankError').textContent = message; }
+function bankFlatOptions(selected, allowUnassigned = true) {
+  return (allowUnassigned ? '<option value="">Unassigned</option>' : '') + dashboardFlats.map(flat =>
+    `<option value="${flat.id}"${String(flat.id) === String(selected) ? ' selected' : ''}>${esc(flat.flat_number)} — ${esc(flat.owner_name || 'Owner not set')}</option>`
+  ).join('');
+}
+
+async function loadBankImport() {
+  if (bankLoading) return;
+  bankLoading = true;
+  setBankError('');
+  try {
+    const [overview, history] = await Promise.all([
+      getJSON('/bank-import/overview'),
+      getJSON('/bank-import/imports?limit=20')
+    ]);
+    $('#bankImportHistory').innerHTML = history.items.length
+      ? history.items.map(item =>
+          `<div>${esc(item.original_filename)} · ${esc(item.upload_timestamp)} · ${item.imported_rows} imported · ${item.approved_count || 0} approved · ${item.pending_count || 0} pending · ${item.ignored_count || 0} ignored · ${item.failed_rows} failed</div>`
+        ).join('')
+      : '<div>No statement imports yet.</div>';
+    $('#bankMappingFlat').innerHTML = dashboardFlats.map(flat =>
+      `<option value="${flat.id}">${esc(flat.flat_number)} — ${esc(flat.owner_name || 'Owner not set')}</option>`
+    ).join('');
+    await Promise.all([loadBankTransactions(), loadBankMappings()]);
+  } catch (error) {
+    setBankError(error.message);
+  } finally {
+    bankLoading = false;
+  }
+}
+
+async function loadBankTransactions() {
+  setBankError('');
+  try {
+    const params = new URLSearchParams();
+    const status = $('#bankFilter').value;
+    const search = $('#bankSearch').value.trim();
+    if (status) params.set('status', status);
+    if (search) params.set('search', search);
+    params.set('limit', '50');
+    params.set('offset', String(bankOffset));
+    const result = await getJSON('/bank-import/transactions?' + params.toString());
+    $('#bankPrevious').disabled = bankOffset === 0;
+    $('#bankNext').disabled = result.items.length < result.limit;
+    if (!result.items.length) {
+      $('#bankTransactions').innerHTML = '<div class="empty">No matching bank transactions.</div>';
+      return;
+    }
+    $('#bankTransactions').innerHTML = result.items.map(item => {
+      const amountMinor = item.credit_amount_minor ?? item.amount_minor;
+      const amount = amountMinor == null ? 'Amount unavailable' : inr(amountMinor / 100);
+      const flat = item.flat_number
+        ? `${item.match_status === 'possible' ? 'Possible flat' : item.match_status === 'confirmed' ? 'Suggested flat' : 'Flat'} ${esc(item.flat_number)}`
+        : 'No flat suggested';
+      const name = item.extracted_remitter_name || item.remitter_name || 'Remitter unavailable';
+      const transactionId = item.reference_verified
+        ? item.extracted_transaction_id || item.utr || '—'
+        : 'Unverified';
+      const duplicate = item.status === 'duplicate_candidate'
+        ? `<div class="bank-note">${esc(item.duplicate_status === 'confirmed' ? 'Confirmed duplicate reference' : 'Possible duplicate')} · ${esc(item.duplicate_reason || 'Review before approval.')}</div>` : '';
+      const warningList = [
+        ...(item.extraction_warnings ? JSON.parse(item.extraction_warnings) : []),
+        ...(item.parser_warnings ? JSON.parse(item.parser_warnings) : [])
+      ];
+      const parseError = warningList.length || item.last_error_code
+        ? `<div class="bank-error">${esc([...new Set(warningList)].map(bankDiagnostic).join('; ') || bankDiagnostic(item.last_error_code))}</div>` : '';
+      const editable = !['approved', 'ignored'].includes(item.status);
+      const approval = ['pending', 'duplicate_candidate'].includes(item.status)
+        && item.duplicate_status !== 'confirmed'
+        && !item.possible_payment_id
+        ? `<button class="btn small" data-bank-approve="${item.id}" data-possible-duplicate="${item.duplicate_status === 'possible'}">Approve payment</button>` : '';
+      const receiptStatus = item.receipt_status
+        ? `<div class="bank-note">Receipt ${esc(item.receipt_status.replaceAll('_', ' '))}${item.receipt_no ? ` · ${esc(item.receipt_no)}` : ''}${item.receipt_error ? ` · ${esc(item.receipt_error)}` : ''}</div>`
+        : item.linked_payment_id
+          ? `<div class="bank-note">Linked to ${esc(item.receipt_no || 'existing payment')} · receipt not sent automatically</div>`
+          : '';
+      const sendReceipt = item.linked_payment_id
+        ? `<button class="btn ghost small" data-bank-send-receipt="${item.id}">Send receipt</button>` : '';
+      const retryReceipt = ['queued', 'failed', 'unknown', 'sending'].includes(item.receipt_status)
+        ? `<button class="btn ghost small" data-bank-retry-receipt="${item.id}">${item.receipt_status === 'sending' ? 'Check receipt delivery' : item.receipt_status === 'unknown' ? 'Retry uncertain receipt' : 'Retry receipt'}</button>` : '';
+      const linkExisting = item.possible_payment_id
+        ? `<button class="btn ghost small" data-bank-link-payment="${item.id}">Link existing payment</button>` : '';
+      return `<article class="bank-item">
+        <div class="bank-item-head"><b>${esc(name)}${item.extracted_remitter_identifier ? ` · UID ${esc(item.extracted_remitter_identifier)}` : ''} · ${amount}</b>
+          <span class="bank-status ${esc(item.status)}">${esc(item.status.replaceAll('_', ' '))}</span></div>
+        <div class="bank-meta">${flat} · Value date: ${esc(item.value_date || item.transaction_date || 'MISSING')} · Post date: ${esc(item.post_date || '—')} · Transaction ID: ${esc(transactionId)} · Reference column: ${esc(item.statement_reference || '—')}</div>
+        <div class="bank-meta">Type: ${esc(item.extracted_transaction_type || '—')} · Bank: ${esc(item.extracted_bank_identifier || '—')} · UPI ID: ${esc(item.extracted_upi_identifier || '—')} · Parser: ${esc(bankDiagnostic(item.parser_status || 'unknown'))} · OCR confidence: ${item.ocr_confidence == null ? '—' : `${esc(item.ocr_confidence)}%`}</div>
+        <details open><summary>Original description</summary><div class="bank-meta bank-description">${esc(item.original_description ?? '') || 'Description not extracted; review source statement.'}</div></details>
+        ${item.raw_extracted_text ? `<details><summary>Raw extracted fields</summary><div class="bank-meta bank-description">${esc(item.raw_extracted_text)}</div></details>` : ''}
+        ${duplicate}${parseError}${receiptStatus}
+        ${editable ? `<div class="bank-map-row">
+          <select data-bank-flat="${item.id}" aria-label="Assign flat for transaction">${bankFlatOptions(item.flat_id)}</select>
+          <select data-bank-category="${item.id}" aria-label="Payment category">
+            <option value="maintenance"${item.payment_category === 'maintenance' ? ' selected' : ''}>Maintenance</option>
+            <option value="other"${item.payment_category === 'other' ? ' selected' : ''}>Other</option>
+          </select>
+          <input data-bank-other="${item.id}" type="text" maxlength="500" placeholder="Other purpose (required for Other)" value="${esc(item.other_comment || '')}">
+          <button class="btn ghost small" data-bank-save="${item.id}">Save review</button>
+          <button class="btn ghost small" data-bank-correct="${item.id}">Save extracted-field corrections</button>
+          ${approval}
+          ${linkExisting}
+          ${item.status === 'parse_error' ? `<button class="btn ghost small" data-bank-retry="${item.id}">Retry parse</button>` : ''}
+          <button class="btn ghost small" data-bank-ignore="${item.id}">Ignore</button>
+        </div>` : ''}
+        ${editable ? `<details><summary>Correct extracted fields</summary><div class="bank-correction">
+          <label>Value date<input type="date" data-bank-correction="${item.id}" data-field="value_date" value="${esc(item.value_date || '')}"></label>
+          <label>Post date<input type="date" data-bank-correction="${item.id}" data-field="post_date" value="${esc(item.post_date || '')}"></label>
+          <label>Transaction ID<input type="text" maxlength="80" data-bank-correction="${item.id}" data-field="transaction_id" value="${esc(item.extracted_transaction_id || '')}"></label>
+          <label>Remitter<input type="text" maxlength="160" data-bank-correction="${item.id}" data-field="remitter_name" value="${esc(item.extracted_remitter_name || '')}"></label>
+          <label>Transaction type<select data-bank-correction="${item.id}" data-field="transaction_type">
+            ${['NEFT','IMPS','UPI','INB MBS','Cheque deposit','Other'].map(type => `<option value="${type}"${type === item.extracted_transaction_type ? ' selected' : ''}>${type}</option>`).join('')}
+          </select></label>
+          <label>Bank identifier<input type="text" maxlength="40" data-bank-correction="${item.id}" data-field="bank_identifier" value="${esc(item.extracted_bank_identifier || '')}"></label>
+          <label>Remitter identifier<input type="text" maxlength="80" data-bank-correction="${item.id}" data-field="remitter_identifier" value="${esc(item.extracted_remitter_identifier || '')}"></label>
+          <label>UPI ID<input type="text" maxlength="128" data-bank-correction="${item.id}" data-field="upi_identifier" value="${esc(item.extracted_upi_identifier || '')}"></label>
+          <label>Possible flat number<input type="text" maxlength="12" data-bank-correction="${item.id}" data-field="possible_flat_number" value="${esc(item.extracted_flat_number || '')}"></label>
+          <label>Payment purpose<input type="text" maxlength="160" data-bank-correction="${item.id}" data-field="payment_purpose" value="${esc(item.extracted_payment_purpose || '')}"></label>
+          <label>Credit amount<input type="number" min="0" step="0.01" data-bank-correction="${item.id}" data-field="credit_amount_minor" value="${item.credit_amount_minor == null ? '' : (item.credit_amount_minor / 100).toFixed(2)}"></label>
+          <label>Debit amount<input type="number" min="0" step="0.01" data-bank-correction="${item.id}" data-field="debit_amount_minor" value="${item.debit_amount_minor == null ? '' : (item.debit_amount_minor / 100).toFixed(2)}"></label>
+        </div></details>` : ''}
+        ${sendReceipt ? `<div class="bank-actions">${sendReceipt}</div>` : ''}
+        ${retryReceipt ? `<div class="bank-actions">${retryReceipt}</div>` : ''}
+        <div class="bank-actions">
+          <button class="btn ghost small" data-bank-history="${item.id}">Processing history</button>
+        </div>
+        <div class="bank-note hidden" data-bank-events="${item.id}"></div>
+      </article>`;
+    }).join('');
+    $('#bankTransactions').querySelectorAll('[data-bank-save]').forEach(button =>
+      button.addEventListener('click', async () => {
+        const id = button.dataset.bankSave;
+        try {
+          await getJSON(`/bank-import/transactions/${id}/assignment`, {
+            method: 'POST',
+            body: {
+              flat_id: Number($(`[data-bank-flat="${id}"]`).value) || null,
+              payment_category: $(`[data-bank-category="${id}"]`).value,
+              other_comment: $(`[data-bank-other="${id}"]`)?.value || ''
+            }
+          });
+          toast('Review assignment saved.');
+          await loadBankTransactions();
+        } catch (error) { setBankError(error.message); }
+      })
+    );
+    $('#bankTransactions').querySelectorAll('[data-bank-correct]').forEach(button =>
+      button.addEventListener('click', async () => {
+        const id = button.dataset.bankCorrect;
+        const body = {};
+        document.querySelectorAll('#bankTransactions [data-bank-correction]').forEach(input => {
+          if (input.dataset.bankCorrection !== id) return;
+          const field = input.dataset.field;
+          if (field === 'credit_amount_minor' || field === 'debit_amount_minor') {
+            body[field] = input.value === '' ? null : Math.round(Number(input.value) * 100);
+          } else {
+            body[field] = input.value === '' ? null : input.value;
+          }
+        });
+        if (!confirm('Save these extracted-field corrections? The original bank description and audit history will be preserved.')) return;
+        button.disabled = true;
+        try {
+          await getJSON(`/bank-import/transactions/${id}/correction`, {method: 'POST', body});
+          toast('Corrections saved; review the updated status and warnings.');
+          await loadBankTransactions();
+        } catch (error) {
+          setBankError(error.message);
+          button.disabled = false;
+        }
+      })
+    );
+    $('#bankTransactions').querySelectorAll('[data-bank-approve]').forEach(button =>
+      button.addEventListener('click', async () => {
+        const id = button.dataset.bankApprove;
+        const flatSelect = $(`[data-bank-flat="${id}"]`);
+        const categorySelect = $(`[data-bank-category="${id}"]`);
+        const flatId = Number(flatSelect.value);
+        if (!flatId) {
+          setBankError('Select a flat before approving this transaction.');
+          return;
+        }
+        const flatLabel = flatSelect.options[flatSelect.selectedIndex].text;
+        const category = categorySelect.value;
+        const otherComment = $(`[data-bank-other="${id}"]`)?.value.trim() || '';
+        if (category === 'other' && !otherComment) {
+          setBankError('Enter an Other payment comment before approval.');
+          return;
+        }
+        const confirmPossibleDuplicate = button.dataset.possibleDuplicate === 'true';
+        if (confirmPossibleDuplicate && !confirm('This matches another transaction by value date, amount, and remitter, but has no verified unique reference. Confirm you reviewed both records and still want to record this payment?')) return;
+        if (!confirm(`Record this as ${category} for ${flatLabel}? No receipt will be emailed automatically.`)) return;
+        button.disabled = true;
+        setBankError('');
+        try {
+          const result = await getJSON(`/bank-import/transactions/${id}/approve`, {
+            method: 'POST',
+            body: {
+              flat_id: flatId,
+              payment_category: category,
+              other_comment: otherComment,
+              confirm_possible_duplicate: confirmPossibleDuplicate
+            }
+          });
+          toast(`Payment ${result.receipt_no} recorded. Send the receipt separately.`);
+          await Promise.all([loadBankImport(), loadGrid()]);
+        } catch (error) {
+          setBankError(error.message);
+          button.disabled = false;
+        }
+      })
+    );
+    $('#bankTransactions').querySelectorAll('[data-bank-link-payment]').forEach(button =>
+      button.addEventListener('click', async () => {
+        const id = button.dataset.bankLinkPayment;
+        const flatSelect = $(`[data-bank-flat="${id}"]`);
+        const categorySelect = $(`[data-bank-category="${id}"]`);
+        const flatId = Number(flatSelect.value);
+        if (!flatId) {
+          setBankError('Select the flat recorded on the existing payment.');
+          return;
+        }
+        if (!confirm('Link the existing payment with this UTR? This will not create another payment or resend its receipt.')) return;
+        button.disabled = true;
+        setBankError('');
+        try {
+          await getJSON(`/bank-import/transactions/${id}/link-payment`, {
+            method: 'POST',
+            body: {flat_id: flatId, payment_category: categorySelect.value}
+          });
+          toast('Existing payment linked; no duplicate receipt was sent.');
+          await Promise.all([loadBankImport(), loadGrid()]);
+        } catch (error) {
+          setBankError(error.message);
+          button.disabled = false;
+        }
+      })
+    );
+    $('#bankTransactions').querySelectorAll('[data-bank-retry-receipt]').forEach(button =>
+      button.addEventListener('click', async () => {
+        const id = button.dataset.bankRetryReceipt;
+        const status = button.textContent.includes('uncertain');
+        const checking = button.textContent.includes('Check receipt delivery');
+        const confirmUncertain = status && confirm(
+          'Email delivery may already have succeeded. Check the recipient mailbox first. Retry anyway?'
+        );
+        if (status && !confirmUncertain) return;
+        if (!status && !checking && !confirm('Retry or resume receipt delivery to the flat email saved when it was approved?')) return;
+        button.disabled = true;
+        try {
+          await getJSON(`/bank-import/transactions/${id}/receipt/retry`, {
+            method: 'POST',
+            body: {confirm_uncertain: confirmUncertain}
+          });
+          toast('Receipt delivery queued.');
+          await loadBankImport();
+        } catch (error) {
+          await loadBankImport();
+          setBankError(error.message);
+        }
+      })
+    );
+    $('#bankTransactions').querySelectorAll('[data-bank-send-receipt]').forEach(button =>
+      button.addEventListener('click', async () => {
+        const id = button.dataset.bankSendReceipt;
+        if (!confirm('Send the receipt email now to the flat email saved on approval?')) return;
+        button.disabled = true;
+        try {
+          await getJSON(`/bank-import/transactions/${id}/receipt/send`, {method: 'POST', body: {}});
+          toast('Receipt delivery queued.');
+          await loadBankImport();
+        } catch (error) {
+          setBankError(error.message);
+          button.disabled = false;
+        }
+      })
+    );
+    $('#bankTransactions').querySelectorAll('[data-bank-ignore]').forEach(button =>
+      button.addEventListener('click', async () => {
+        if (!confirm('Ignore this transaction? It will not be considered for payment approval.')) return;
+        try {
+          await getJSON(`/bank-import/transactions/${button.dataset.bankIgnore}/ignore`, {method: 'POST'});
+          await loadBankTransactions();
+        } catch (error) { setBankError(error.message); }
+      })
+    );
+    $('#bankTransactions').querySelectorAll('[data-bank-retry]').forEach(button =>
+      button.addEventListener('click', async () => {
+        try {
+          await getJSON(`/bank-import/transactions/${button.dataset.bankRetry}/retry-parse`, {method: 'POST'});
+          await loadBankTransactions();
+        } catch (error) { setBankError(error.message); }
+      })
+    );
+    $('#bankTransactions').querySelectorAll('[data-bank-history]').forEach(button =>
+      button.addEventListener('click', async () => {
+        const id = button.dataset.bankHistory;
+        const box = $(`[data-bank-events="${id}"]`);
+        try {
+          const result = await getJSON(`/bank-import/transactions/${id}/events`);
+          box.innerHTML = result.items.length
+            ? result.items.map(event => `<div>${esc(event.created_at)} · ${esc(event.event_type)}${event.from_status ? ` · ${esc(event.from_status)} → ${esc(event.to_status || '')}` : ''}${event.details_json ? ` · ${esc(event.details_json)}` : ''}</div>`).join('')
+            : 'No processing events recorded.';
+          box.classList.toggle('hidden');
+        } catch (error) { setBankError(error.message); }
+      })
+    );
+  } catch (error) {
+    setBankError(error.message);
+  }
+}
+
+async function loadBankMappings() {
+  const result = await getJSON('/bank-import/mappings');
+  $('#bankMappings').innerHTML = result.items.map(mapping =>
+    `<div class="bank-map-entry" data-mapping="${mapping.id}">
+      <div class="bank-map-row">
+        <input type="text" data-map-name="${mapping.id}" maxlength="160" value="${esc(mapping.display_name)}" aria-label="Remitter name">
+        <select data-map-flat="${mapping.id}" aria-label="Mapped flat">${bankFlatOptions(mapping.flat_id, false)}</select>
+        <label class="bank-note"><input type="checkbox" data-map-active="${mapping.id}"${mapping.active ? ' checked' : ''}> Active</label>
+        <button class="btn ghost small" data-map-save="${mapping.id}">Save</button>
+      </div>
+      <div class="bank-note">Normalized: ${esc(mapping.normalized_name)}</div>
+    </div>`
+  ).join('') || '<div class="empty">No sender mappings yet.</div>';
+  $('#bankMappings').querySelectorAll('[data-map-save]').forEach(button =>
+    button.addEventListener('click', async () => {
+      const id = button.dataset.mapSave;
+      try {
+        await getJSON(`/bank-import/mappings/${id}`, {
+          method: 'PUT',
+          body: {
+            display_name: $(`[data-map-name="${id}"]`).value,
+            flat_id: Number($(`[data-map-flat="${id}"]`).value),
+            active: $(`[data-map-active="${id}"]`).checked
+          }
+        });
+        toast('Sender mapping saved.');
+        await loadBankMappings();
+      } catch (error) { setBankError(error.message); }
+    })
+  );
+}
+
+$('#bankUploadForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  setBankError('');
+  const input = $('#bankStatementFile');
+  if (!input.files.length) return;
+  const form = new FormData();
+  form.append('file', input.files[0]);
+  $('#bankUploadSummary').textContent = 'Reading statement…';
+  try {
+    const response = await fetch('/api/bank-import/upload', {
+      method: 'POST',
+      headers: token ? {Authorization: 'Bearer ' + token} : {},
+      body: form
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : 'Statement upload failed.');
+    $('#bankUploadSummary').textContent =
+      `${esc(result.filename)}: ${result.total_rows} rows · ${result.credit_transactions} credits imported · ` +
+      `${result.debit_transactions} debits excluded · ${result.duplicate_rows} duplicates · ` +
+      `${result.review_rows} need review · ${result.failed_rows} failed.`;
+    toast(result.status === 'already_uploaded' ? 'Statement already uploaded; existing records reused.' : 'Statement uploaded.');
+    input.value = '';
+    await loadBankImport();
+  } catch (error) {
+    $('#bankUploadSummary').textContent = '';
+    setBankError(error.message);
+  }
+});
+$('#bankRefresh').addEventListener('click', loadBankImport);
+$('#bankFilter').addEventListener('change', () => { bankOffset = 0; loadBankTransactions(); });
+$('#bankSearch').addEventListener('change', () => { bankOffset = 0; loadBankTransactions(); });
+$('#bankPrevious').addEventListener('click', () => {
+  bankOffset = Math.max(0, bankOffset - 50);
+  loadBankTransactions();
+});
+$('#bankNext').addEventListener('click', () => {
+  bankOffset += 50;
+  loadBankTransactions();
+});
+$('#bankMappingForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  setBankError('');
+  try {
+    await getJSON('/bank-import/mappings', {
+      method: 'POST',
+      body: {
+        display_name: $('#bankMappingName').value,
+        flat_id: Number($('#bankMappingFlat').value),
+        active: true
+      }
+    });
+    $('#bankMappingName').value = '';
+    await loadBankMappings();
+  } catch (error) { setBankError(error.message); }
+});
 
 /* ── book panel ── */
 let book = null;

@@ -136,6 +136,53 @@ receipt email in production because serverless platforms may terminate work
 after a response. If delivery is intermittent, move email delivery to a
 durable queue or a dedicated email function.
 
+### Bank-import schema rollout
+
+The bank-import schema is versioned separately and is not applied during app
+startup. Local development uses SQLite at `society.db` unless `DB_PATH` is set.
+Initialize the existing application first so `flats` and `payments` are present.
+To explicitly apply the migration to local SQLite, run
+`python -m app.bank_import.migrations --apply --sqlite`; the flag ignores
+`DATABASE_URL` so it cannot select Supabase. Migration tests use fresh files or
+a temporary copy of the local database and never overwrite the original.
+
+The migrations add bank-import tables and review metadata without rewriting
+existing transaction descriptions, payment records, approval events, or links.
+PostgreSQL compatibility is maintained in the migration, but has not been
+tested against Supabase. Staging review, backup, deployment, and production
+migration remain separate approval steps.
+
+Scanned/image-only PDF statements are rendered locally with `pypdfium2` and
+processed with Tesseract OCR. Install Tesseract with English language data and
+make `tesseract` available on `PATH`, or set `TESSERACT_CMD` to its executable.
+OCR is column-aware; uncertain dates, amounts, or narration are retained with
+review warnings instead of being inferred. The original narration and raw
+extracted fields are stored separately. Only verified UTRs or cheque identities
+are used for confirmed duplicate checks; matching date/amount/remitter details
+are shown as possible duplicates and require explicit review before approval.
+Existing imported rows are not automatically reprocessed by schema migrations.
+
+### Statement upload
+
+Use the Bank Statement Transactions tab to upload `.xlsx` or text-based `.pdf`
+statements. Legacy `.xls` and scanned/image-only PDFs are not supported in the
+current release. Uploads are size-limited, validated by content, extracted
+locally, and de-duplicated by file hash. Debit rows remain in import diagnostics
+but are not added to the approval queue.
+
+### Bank receipt approval
+
+Imported credits stay pending until an admin selects a flat and classifies the
+payment. Approval records a maintenance payment through the existing ledger
+allocation, or an Other payment with a mandatory comment, using the original
+bank value date and bank-transfer method. The payment and bank-transaction link
+are committed together. Receipt generation and email delivery are separate
+explicit actions. A matching manual payment can be linked by reference without
+creating another payment or resending its receipt.
+
+Run the local test suite with `python -m pip install -r requirements-dev.txt`
+followed by `python -m unittest discover -s tests -v`.
+
 ## Application behavior
 
 - **Grid:** every flat for the current month; green = paid, amber = part paid,

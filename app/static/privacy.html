@@ -24,10 +24,9 @@
   <h2>Information handled by the application</h2>
   <p>Depending on how the application is used, information may include flat details, resident or owner names, contact details, maintenance settings, payment entries, receipt details, email-delivery status and basic operational or security logs.</p>
 
-  <h2>Optional Gmail connection</h2>
-  <p>If an authorised representative chooses to connect Gmail and the feature is enabled, the application may access Gmail messages using Google's read-only Gmail permission. The intended use is to identify incoming SBI NEFT credit notifications for the society's designated bank account ending in 9292, from the bank notification sender configured for this purpose.</p>
-  <p>For a matching notification, the application may process the remitter name, transaction amount and date, IFSC, UTR or transaction reference, and the Gmail message identifier needed to track the source notification. The representative is expected to review the extracted information, select and confirm the relevant flat, and approve a receipt before it is sent.</p>
-  <p>The Gmail connection is not used to send, modify, label, archive or delete Gmail messages. It is not intended to access unrelated email. Gmail access is optional and can be revoked by the account holder through their Google Account security settings.</p>
+  <h2>Bank statement uploads</h2>
+  <p>Authorised representatives may upload Excel or text-based PDF bank statements. The application extracts transaction details for review, including the original description, dates, amounts, reference and possible remitter/flat matches.</p>
+  <p>Uploaded statements and extracted transaction records are retained only for society accounting and audit purposes. Scanned PDF OCR is not supported. Statements are not published or shared publicly.</p>
 
   <h2>How information is used</h2>
   <ul>
@@ -38,16 +37,16 @@
   </ul>
 
   <h2>Sharing and service providers</h2>
-  <p>Information may be processed by the infrastructure and service providers required to operate the application, such as its hosting, database, Google authentication/Gmail and email-delivery providers. It is not sold, used for advertising or profiling, or used to train general-purpose AI models. Access should be limited to authorised society representatives and providers acting to operate the service.</p>
+  <p>Information may be processed by the infrastructure and service providers required to operate the application, such as its hosting, database and email-delivery providers. It is not sold, used for advertising or profiling, or used to train general-purpose AI models. Access should be limited to authorised society representatives and providers acting to operate the service.</p>
 
   <h2>Storage and retention</h2>
-  <p>Society accounting records and receipt history may be retained for operational, audit and legal purposes. The exact storage location, retention period and handling of any Gmail authorisation tokens depend on the deployed application configuration. The application should retain only information needed for its stated purposes and protect credentials from unauthorised access.</p>
+  <p>Society accounting records, imported statement data and receipt history may be retained for operational, audit and legal purposes. The application should retain only information needed for its stated purposes and protect credentials from unauthorised access.</p>
 
   <h2>Security</h2>
   <p>Reasonable technical and organisational safeguards are used to protect application information. No internet-connected service can guarantee absolute security. Users should keep their account credentials confidential and report suspected unauthorised access to the society treasurer.</p>
 
   <h2>Your choices and requests</h2>
-  <p>Gmail connection is optional. A connected account holder can revoke the application's Google access from their Google Account settings. For questions, correction requests or concerns about society records, contact the Society Treasurer through the society's usual official communication channel.</p>
+  <p>For questions, correction requests or concerns about society records, contact the Society Treasurer through the society's usual official communication channel.</p>
 
   <h2>Children</h2>
   <p>This application is an administrative tool for society representatives and is not directed to children.</p>
