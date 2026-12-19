@@ -412,6 +412,16 @@ def test_email(c=Depends(conn_dep), _=Depends(auth)):
     return {"ok": True, "to": cfg["sender"]}
 
 
+# ── statement extractor tab (OCR statement -> assign flat -> send receipt) ───
+from app import extractor_api  # noqa: E402
+
+_boot = db.connect()
+try:
+    extractor_api.ensure_tables(_boot)
+finally:
+    _boot.close()
+app.include_router(extractor_api.build_router(auth, conn_dep, email_receipt), dependencies=[Depends(auth)])
+
 STATIC = Path(__file__).resolve().parent / "static"
 
 

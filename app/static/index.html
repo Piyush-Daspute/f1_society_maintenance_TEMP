@@ -6,19 +6,20 @@
 <title>Society Maintenance</title>
 <style>
 :root{
-  --bg:#eceee9; --ink:#1f2a27; --muted:#66726d; --card:#fbfbf8; --line:#d5dad4;
-  --paid:#2f7d5b; --paid-bg:#dcefe4; --part:#b7791f; --part-bg:#f8ebcd; --due:#4d5a55; --due-bg:#f3f4f0;
-  --late:#b4372f; --accent:#1f4d43; --accent-ink:#fff;
-  --paper:#fbf6e9; --paper2:#f6efdc; --rule:#e6dcc0; --spine:rgba(80,60,20,.22);
-  --shadow:0 18px 50px rgba(20,30,25,.28);
-  --serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+  /* theme shared with the statement extractor; --btn is the (darker) button colour */
+  --bg:#f6f7f9; --ink:#1c2430; --muted:#667085; --card:#ffffff; --line:#e3e6eb;
+  --paid:#2f7d32; --paid-bg:#e5f2e6; --part:#b26a00; --part-bg:#fbefd9; --due:#667085; --due-bg:#f6f7f9;
+  --late:#c0392b; --accent:#1f3864; --accent-ink:#fff; --btn:#15284b; --btn-ink:#fff;
+  --paper:#ffffff; --paper2:#f3f5f9; --rule:#e3e6eb; --spine:rgba(21,40,75,.14);
+  --shadow:0 18px 50px rgba(21,40,75,.22);
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  --serif:var(--sans);
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#131917; --ink:#e7ece8; --muted:#97a39d; --card:#1b2320; --line:#2c3732;
-  --paid:#5cc39a; --paid-bg:#17382c; --part:#e2b04a; --part-bg:#3d3216; --due:#aab5af; --due-bg:#1b2320;
-  --late:#ff8a80; --accent:#5cc39a; --accent-ink:#0d1a15;
-  --paper:#26231b; --paper2:#2d2a20; --rule:#3d3827; --spine:rgba(0,0,0,.5);
+  --bg:#14181f; --ink:#e8ecf2; --muted:#9aa5b5; --card:#1c222c; --line:#2c3441;
+  --paid:#5cc39a; --paid-bg:#17382c; --part:#e2b04a; --part-bg:#3d3216; --due:#aab5af; --due-bg:#1c222c;
+  --late:#ff8a80; --accent:#8fb0ff; --accent-ink:#0d1a15; --btn:#3a5aa8; --btn-ink:#fff;
+  --paper:#1c222c; --paper2:#222a36; --rule:#2c3441; --spine:rgba(0,0,0,.5);
 }}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.4}
@@ -28,8 +29,8 @@ button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* ── top bar ── */
-header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px clamp(14px,3vw,32px)}
-header h1{font-family:var(--serif);font-size:1.5rem;margin:0;font-weight:700}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:14px clamp(14px,3vw,32px);background:var(--card);border-bottom:1px solid var(--line)}
+header h1{font-family:var(--serif);font-size:1.5rem;margin:0;font-weight:700;color:var(--accent)}
 header .month{color:var(--muted);font-size:.95rem}
 .grow{flex:1}
 .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.88rem}
@@ -69,7 +70,7 @@ header .month{color:var(--muted);font-size:.95rem}
 .bank-status.approved{color:var(--paid)}
 .bank-note{font-size:.82rem;color:var(--muted)}
 .bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:0 clamp(14px,3vw,32px)}
-.bar i{display:block;height:100%;background:var(--paid);transition:width .4s}
+.bar i{display:block;height:100%;background:var(--btn);transition:width .4s}
 
 /* ── legend + grid ── */
 .legend{display:flex;flex-wrap:wrap;gap:16px;padding:14px clamp(14px,3vw,32px) 4px;color:var(--muted);font-size:.85rem}
@@ -105,9 +106,9 @@ main{padding:10px clamp(14px,3vw,32px) 40px;max-width:980px;margin:0 auto}
 label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 4px}
 input[type=text],input[type=password],input[type=email],input[type=number],input[type=date],select,textarea{
   width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card)}
-.paper input[type=text],.paper input[type=email],.paper input[type=number],.paper input[type=date],.paper select,.paper textarea{background:rgba(255,255,255,.5);border-color:var(--rule)}
-@media (prefers-color-scheme:dark){.paper input[type=text],.paper input[type=email],.paper input[type=number],.paper input[type=date],.paper select,.paper textarea{background:rgba(0,0,0,.25)}}
-.btn{border:0;border-radius:10px;padding:10px 16px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.paper input[type=text],.paper input[type=email],.paper input[type=number],.paper input[type=date],.paper select,.paper textarea{background:var(--card);border-color:var(--rule)}
+.btn{border:0;border-radius:10px;padding:10px 16px;background:var(--btn);color:var(--btn-ink);font-weight:600}
+.btn:not(:disabled):hover{filter:brightness(1.12)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .btn.small{padding:5px 10px;font-size:.8rem;border-radius:8px}
@@ -126,7 +127,7 @@ input[type=text],input[type=password],input[type=email],input[type=number],input
 .paper h2{font-family:var(--serif);margin:0;font-size:1.7rem}
 .paper h3{font-family:var(--serif);margin:0 0 8px;font-size:1.05rem;letter-spacing:.01em;display:flex;align-items:center;justify-content:space-between}
 .sub{color:var(--muted);font-size:.85rem;margin:2px 0 14px}
-.x{position:absolute;top:10px;right:12px;z-index:5;border:0;background:rgba(0,0,0,.08);width:32px;height:32px;border-radius:50%;font-size:1.1rem;line-height:1}
+.x{position:absolute;top:10px;right:12px;z-index:5;border:0;background:rgba(21,40,75,.1);width:32px;height:32px;border-radius:50%;font-size:1.1rem;line-height:1}
 .pill{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:999px;vertical-align:middle;margin-left:8px;font-family:var(--sans)}
 .pill.paid{background:var(--paid-bg);color:var(--paid)} .pill.partial{background:var(--part-bg);color:var(--part)} .pill.unpaid{background:var(--due-bg);color:var(--due);border:1px solid var(--line)}
 .dues{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:8px 0;margin-bottom:10px}
@@ -141,7 +142,7 @@ input[type=text],input[type=password],input[type=email],input[type=number],input
 .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--rule);border-radius:9px;overflow:hidden}
 .seg button{border:0;background:transparent;padding:8px 2px;font-size:.82rem;border-right:1px solid var(--rule)}
 .seg button:last-child{border-right:0}
-.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.seg button[aria-pressed=true]{background:var(--btn);color:var(--btn-ink);font-weight:700}
 .success{background:var(--paid-bg);border:1px solid var(--paid);border-radius:10px;padding:10px 12px;margin:0 0 4px;font-size:.88rem}
 .success.bad{background:rgba(180,55,47,.08);border-color:var(--late)}
 .split{display:flex;flex-direction:column;gap:14px;min-height:0;flex:1}
@@ -183,6 +184,43 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
   .floor{grid-template-columns:1fr}.floor .lab{display:none}
   .row{grid-template-columns:repeat(2,1fr)}
 }
+
+/* ── statement extractor tab ── */
+.ex-wrap{max-width:1600px;margin:18px auto;padding:0 clamp(14px,3vw,32px) 40px}
+.ex-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.ex-card h2{margin:0 0 4px;font-size:1.15rem}
+.ex-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ex-row .grow{flex:1;min-width:180px}
+.ex-bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
+.ex-bar i{display:block;height:100%;background:var(--btn);width:0;transition:width .3s}
+.ex-filters button{padding:7px 14px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.ex-filters button.on{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.ex-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:14px}
+@media(max-width:1100px){.ex-layout{grid-template-columns:1fr}}
+.ex-tw{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.ex-tw table{border-collapse:collapse;width:100%;font-size:13px}
+.ex-tw th,.ex-tw td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.ex-tw th{position:sticky;top:0;background:var(--card);z-index:1}
+.ex-tw tbody tr{cursor:pointer}.ex-tw tbody tr:hover{background:rgba(70,100,170,.09)}
+.ex-tw tr.sel{outline:2px solid var(--accent);outline-offset:-2px}
+.ex-tw td.r{text-align:right;font-variant-numeric:tabular-nums}
+.ex-tw select{padding:4px 6px;width:128px;font-size:12.5px}
+.tag{padding:1px 8px;border-radius:10px;font-size:12px;color:#fff;display:inline-block}
+.tag.Successful{background:var(--paid)}.tag.Partial{background:var(--part)}.tag.Requires{background:var(--late)}
+.ex-detail{position:sticky;top:10px;align-self:start;max-height:92vh;overflow:auto}
+.ex-detail pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0;font:12.5px/1.4 ui-monospace,Consolas,monospace}
+.ex-detail h4{margin:12px 0 6px}
+.ex-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ex-grid label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:2px}
+.ex-detail img{max-width:100%;border:1px solid var(--line);border-radius:6px}
+.ex-iss{margin:4px 0;padding:6px 8px;border-left:4px solid var(--part);background:var(--bg)}
+.ex-iss.review{border-color:var(--late)}.ex-iss.info{border-color:var(--line)}
+.ex-send{background:var(--paid-bg);border:1px solid var(--paid);border-radius:10px;padding:10px 12px;margin:10px 0}
+.ex-send.bad{background:rgba(192,57,43,.08);border-color:var(--late)}
+.ex-send.off{background:var(--bg);border-color:var(--line)}
+.ex-mut{color:var(--muted)}
+.ex-chip{font-size:.72rem;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.ex-chip.sent{color:var(--paid);border-color:var(--paid)}.ex-chip.failed{color:var(--late);border-color:var(--late)}.ex-chip.pending{color:var(--part);border-color:var(--part)}
 </style>
 </head>
 <body>
@@ -213,6 +251,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
     <button class="tab" id="maintenanceTab" role="tab" aria-selected="true" aria-controls="maintenanceView">Maintenance</button>
     <button class="tab" id="otherTab" role="tab" aria-selected="false" aria-controls="otherPaymentsView">Other receipts</button>
     <button class="tab" id="bankTab" role="tab" aria-selected="false" aria-controls="bankImportView">Bank statements</button>
+    <button class="tab" id="extTab" role="tab" aria-selected="false" aria-controls="extractorView">Statement extractor</button>
   </div>
   <div id="maintenanceView" role="tabpanel" aria-labelledby="maintenanceTab">
     <div class="bar" aria-hidden="true"><i id="barfill" style="width:0"></i></div>
@@ -291,6 +330,33 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
         </form>
         <div id="bankMappings"></div>
       </section>
+    </main>
+  </div>
+  <div id="extractorView" role="tabpanel" aria-labelledby="extTab" class="hidden">
+    <main class="ex-wrap">
+      <section class="ex-card">
+        <h2>Statement extractor</h2>
+        <div class="sub">Upload a bank statement (scanned PDF, text PDF or Excel). Each credit is split into sender, payment type, transaction ID, cheque number and more. Choose the flat for a credit, then press <b>Send receipt</b> for that one transaction. Nothing is recorded or emailed until you press it.</div>
+        <div class="ex-row">
+          <input type="file" id="exFile" accept=".pdf,.xlsx,.xlsm" class="grow">
+          <button class="btn" id="exGo">Extract transactions</button>
+          <span id="exMsg" class="ex-mut"></span>
+        </div>
+        <div class="ex-bar" id="exBarW" hidden><i id="exBar"></i></div>
+      </section>
+      <div id="exRes" hidden>
+        <section class="ex-card ex-row">
+          <div class="ex-row ex-filters" id="exTabs"></div>
+          <input id="exQ" type="text" class="grow" placeholder="Search name, ID, cheque, amount, description...">
+          <button class="btn ghost" id="exSuggest" title="Fills empty flat choices from earlier assignments and flat numbers found in descriptions. Nothing is sent.">Fill suggested flats</button>
+          <button class="btn" id="exXl">Download Excel</button>
+          <button class="btn ghost" id="exCs">Download CSV</button>
+        </section>
+        <div class="ex-layout">
+          <div class="ex-tw"><table><thead><tr><th>#</th><th>Date</th><th>Type</th><th>Name</th><th>Transaction ID / Cheque</th><th>Amount</th><th>Status</th><th>Flat</th><th>Receipt</th></tr></thead><tbody id="exTb"></tbody></table></div>
+          <div class="ex-card ex-detail" id="exDet"><span class="ex-mut">Select a row to see its original description, the parsed fields and why it was flagged.</span></div>
+        </div>
+      </div>
     </main>
   </div>
 </div>
@@ -456,7 +522,8 @@ function setDashboardTab(tab) {
   const views = {
     maintenance: ['maintenanceTab', 'maintenanceView'],
     other: ['otherTab', 'otherPaymentsView'],
-    bank: ['bankTab', 'bankImportView']
+    bank: ['bankTab', 'bankImportView'],
+    extractor: ['extTab', 'extractorView']
   };
   Object.entries(views).forEach(([name, [button, view]]) => {
     const active = name === tab;
@@ -1161,6 +1228,183 @@ async function openSettings() {
     try { const r = await getJSON('/settings/email/test', {method: 'POST'}); msg('#eMsg', true, `Test sent to ${r.to}`); }
     catch (e) { msg('#eMsg', false, e.message); }
   });
+}
+
+
+/* ── statement extractor tab ── */
+const EX = {job: '', T: [], L: {}, F: 'all', SEL: null, start: '', checked: false, ok: true};
+const exFmt = a => a ? Number(a).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '';
+const exCls = s => String(s || '').split(' ')[0];
+async function exBlob(path) {
+  const r = await api(path);
+  return URL.createObjectURL(await r.blob());
+}
+async function exOpen() {
+  if (EX.checked) return;
+  EX.checked = true;
+  try {
+    const s = await getJSON('/extractor/status');
+    EX.start = s.ledger_start; EX.ok = s.available;
+    if (!s.available) { $('#exMsg').textContent = 'Not available on this server: ' + s.reason; $('#exGo').disabled = true; }
+  } catch (e) { EX.checked = false; $('#exMsg').textContent = e.message; }
+}
+$('#extTab').addEventListener('click', () => { setDashboardTab('extractor'); exOpen(); });
+$('#exGo').addEventListener('click', async () => {
+  const f = $('#exFile').files[0];
+  if (!f) { $('#exMsg').textContent = 'Choose a PDF or Excel file first.'; return; }
+  const fd = new FormData(); fd.append('file', f);
+  $('#exGo').disabled = true; $('#exBarW').hidden = false; $('#exRes').hidden = true; $('#exBar').style.width = '0';
+  try {
+    const r = await fetch('/api/extractor/extract', {method: 'POST', headers: {Authorization: 'Bearer ' + token}, body: fd});
+    if (r.status === 401) { showLogin(); return; }
+    if (!r.ok) throw new Error((await r.json()).detail || 'Upload failed');
+    EX.job = (await r.json()).job_id; exPoll();
+  } catch (e) { $('#exMsg').textContent = e.message; $('#exGo').disabled = false; }
+});
+async function exPoll() {
+  try {
+    const s = await getJSON('/extractor/jobs/' + EX.job);
+    $('#exBar').style.width = s.progress + '%'; $('#exMsg').textContent = s.message;
+    if (s.status === 'running') return setTimeout(exPoll, 1200);
+    $('#exGo').disabled = false;
+    if (s.status === 'error') { $('#exMsg').textContent = 'Error: ' + s.message; return; }
+    EX.T = await getJSON('/extractor/jobs/' + EX.job + '/transactions');
+    await exLinks(); EX.SEL = null; $('#exRes').hidden = false; exRender();
+  } catch (e) { $('#exMsg').textContent = e.message; $('#exGo').disabled = false; }
+}
+async function exLinks() { EX.L = await getJSON('/extractor/jobs/' + EX.job + '/links'); }
+function exCounts() {
+  const c = {all: EX.T.length, Successful: 0, Partial: 0, Requires: 0};
+  EX.T.forEach(t => c[exCls(t.status)]++); return c;
+}
+function exFlatSelect(row, t) {
+  const l = EX.L[row] || {}, sent = !!l.payment_id;
+  if (t.direction !== 'Credit') return '<span class="ex-mut">debit</span>';
+  const sug = l.suggestion && !l.flat_id ? l.suggestion.flat_id : null;
+  return `<select data-flat="${row}" ${sent ? 'disabled' : ''} aria-label="Flat for row ${row}">` +
+    `<option value="">${sug ? 'Suggested: ' + esc((dashboardFlats.find(f => f.id === sug) || {}).flat_number || '?') : 'Choose flat'}</option>` +
+    dashboardFlats.map(f => `<option value="${f.id}"${f.id === l.flat_id ? ' selected' : ''}>${esc(f.flat_number)} · ${esc(f.owner_name || '')}</option>`).join('') + '</select>';
+}
+function exReceiptCell(row, t) {
+  const l = EX.L[row] || {};
+  if (l.payment_id) {
+    const st = l.email_status || 'pending';
+    return `<span class="ex-chip ${st}">${esc(l.receipt_no)} · ${st === 'sent' ? 'emailed' : st === 'failed' ? 'email failed' : st === 'no_email' ? 'no email' : 'sending…'}</span>`;
+  }
+  if (t.direction !== 'Credit') return '';
+  const flat = dashboardFlats.find(f => f.id === l.flat_id);
+  const why = l.blocked || (!flat ? 'Choose the flat first' : !flat.email ? `Flat ${flat.flat_number} has no saved email. Add it on the Maintenance tab.` : '');
+  return `<button class="btn small" data-send="${row}" ${why ? 'disabled' : ''} title="${esc(why || 'Record this payment and email the receipt')}">Send receipt</button>`;
+}
+function exRender() {
+  const c = exCounts();
+  $('#exTabs').innerHTML = [['all', 'All'], ['Requires', 'Needs review'], ['Partial', 'Partial'], ['Successful', 'Successful']]
+    .map(([k, l]) => `<button class="${EX.F === k ? 'on' : ''}" data-k="${k}">${l} (${c[k]})</button>`).join('');
+  $('#exTabs').querySelectorAll('button').forEach(b => b.onclick = () => { EX.F = b.dataset.k; exRender(); });
+  const q = $('#exQ').value.toLowerCase();
+  const rows = EX.T.filter(t => (EX.F === 'all' || t.status.startsWith(EX.F)) && (!q || JSON.stringify(t).toLowerCase().includes(q)));
+  $('#exTb').innerHTML = rows.map(t => `<tr data-r="${t.row_number}" class="${EX.SEL === t.row_number ? 'sel' : ''}">
+    <td>${t.row_number}</td><td>${esc(t.post_date)}</td><td>${esc(t.payment_type)}</td><td>${esc(t.sender_name)}</td>
+    <td>${esc(t.transaction_id || t.cheque_number)}</td><td class="r">${t.direction === 'Debit' ? '-' : ''}${exFmt(t.amount)}</td>
+    <td><span class="tag ${exCls(t.status)}">${esc(t.status.replace('Requires manual review', 'Review'))}</span></td>
+    <td>${exFlatSelect(t.row_number, t)}</td><td>${exReceiptCell(t.row_number, t)}</td></tr>`).join('');
+  $('#exTb').querySelectorAll('tr').forEach(tr => tr.onclick = () => { EX.SEL = +tr.dataset.r; exRender(); exDetail(); });
+  $('#exTb').querySelectorAll('select[data-flat]').forEach(s => {
+    s.onclick = e => e.stopPropagation();
+    s.onchange = () => exAssign(+s.dataset.flat, s.value ? +s.value : null);
+  });
+  $('#exTb').querySelectorAll('button[data-send]').forEach(b => b.onclick = e => { e.stopPropagation(); exSend(+b.dataset.send); });
+}
+async function exAssign(row, flatId) {
+  try {
+    await getJSON(`/extractor/jobs/${EX.job}/transactions/${row}/flat`, {method: 'PUT', body: {flat_id: flatId}});
+    await exLinks(); exRender(); if (EX.SEL === row) exDetail();
+  } catch (e) { toast(e.message); }
+}
+async function exSend(row) {
+  const t = EX.T.find(x => x.row_number === row), l = EX.L[row] || {};
+  const flat = dashboardFlats.find(f => f.id === l.flat_id);
+  if (!flat) { toast('Choose the flat first.'); return; }
+  const date = t.value_date || t.post_date;
+  let body = {category: 'maintenance', comment: ''};
+  if (EX.start && String(date).slice(0, 7) < EX.start) {
+    const why = prompt(`This payment is dated ${date}, before maintenance records start (${EX.start}).\nIt will be sent as an "Other" receipt. Reason shown on the receipt:`, 'Maintenance ' + date);
+    if (!why || !why.trim()) return;
+    body = {category: 'other', comment: why.trim()};
+  }
+  const to = flat.email ? flat.email : '(no saved email)';
+  if (!confirm(`Record ₹${exFmt(t.amount)} dated ${date} for flat ${flat.flat_number} (${flat.owner_name || 'owner not set'}) and email the receipt to ${to}?\n\nThis creates a payment record and cannot be repeated for this row.`)) return;
+  try {
+    const r = await getJSON(`/extractor/jobs/${EX.job}/transactions/${row}/receipt`, {method: 'POST', body});
+    toast(`Receipt ${r.receipt_no} created. Emailing to ${r.email_to}…`);
+    await exLinks(); exRender(); if (EX.SEL === row) exDetail();
+    exWatch(row, 0);
+  } catch (e) { toast(e.message); }
+}
+async function exWatch(row, n) {
+  if (n > 8) return;
+  await new Promise(res => setTimeout(res, 2500));
+  await exLinks(); exRender(); if (EX.SEL === row) exDetail();
+  if ((EX.L[row] || {}).email_status === 'pending') exWatch(row, n + 1);
+}
+$('#exQ').addEventListener('input', exRender);
+$('#exSuggest').addEventListener('click', async () => {
+  try {
+    const r = await getJSON(`/extractor/jobs/${EX.job}/assign-suggested`, {method: 'POST'});
+    toast(r.assigned ? `${r.assigned} flat(s) filled in. Please check them before sending receipts.` : 'No suggestions available.');
+    await exLinks(); exRender(); if (EX.SEL) exDetail();
+  } catch (e) { toast(e.message); }
+});
+async function exDownload(ext) {
+  try {
+    const r = await api(`/extractor/jobs/${EX.job}/export.${ext}`);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
+    a.download = 'statement_extracted.' + ext; a.click();
+  } catch (e) { toast(e.message); }
+}
+$('#exXl').addEventListener('click', () => exDownload('xlsx'));
+$('#exCs').addEventListener('click', () => exDownload('csv'));
+const EX_FIELDS = [['post_date', 'Post date'], ['value_date', 'Value date'], ['payment_type', 'Payment type'], ['sender_name', 'Sender / payee name'], ['sender_uid', 'Sender UID'], ['bank_code', 'Bank code'], ['ifsc', 'IFSC'], ['transaction_id', 'Transaction ID'], ['cheque_number', 'Cheque number'], ['amount', 'Amount'], ['direction', 'Direction'], ['flat_number', 'Flat (possible)'], ['purpose', 'Purpose'], ['account_identifier', 'Account identifier']];
+function exDetail() {
+  const t = EX.T.find(x => x.row_number === EX.SEL); if (!t) return;
+  const l = EX.L[t.row_number] || {};
+  const flat = dashboardFlats.find(f => f.id === l.flat_id);
+  let send = '';
+  if (t.direction === 'Credit') {
+    if (l.payment_id) send = `<div class="ex-send ${l.email_status === 'failed' ? 'bad' : ''}"><b>Receipt ${esc(l.receipt_no)}</b> · ${esc(l.email_status === 'sent' ? 'emailed to ' + l.email_to : l.email_status === 'failed' ? 'email failed: ' + (l.email_error || '') : l.email_status === 'no_email' ? 'no email saved for the flat' : 'sending…')}
+      ${l.email_status === 'failed' ? `<div class="bank-actions"><button class="btn small" id="exResend">Retry email</button></div>` : ''}</div>`;
+    else {
+      const why = l.blocked || (!flat ? 'Choose the flat to enable this.' : !flat.email ? `Flat ${flat.flat_number} has no saved email. Add it on the Maintenance tab (open the flat).` : '');
+      send = `<div class="ex-send ${why ? 'off' : ''}"><b>Send receipt</b>
+      <div class="note">${esc(why || `To flat ${flat.flat_number} (${flat.owner_name || 'owner not set'}): ${flat.email}`)}</div>
+      <div class="bank-actions"><button class="btn small" id="exSendBtn" ${why ? 'disabled' : ''}>Send receipt</button></div></div>`;
+    }
+  }
+  $('#exDet').innerHTML = `<b>Row ${t.row_number} · page ${t.page ?? ''}</b> <span class="tag ${exCls(t.status)}">${esc(t.status)}</span> <span class="ex-mut">confidence ${t.confidence}</span>
+    ${send}
+    <div class="ex-mut">Original description (never changed)</div><pre>${esc(t.original_description)}</pre>
+    ${t.page ? '<img id="exImg" alt="statement row" hidden>' : ''}
+    ${t.issues.map(i => `<div class="ex-iss ${i.severity}"><b>${esc(i.message)}</b>${i.suggestion ? '<br><span class="ex-mut">' + esc(i.suggestion) + '</span>' : ''}</div>`).join('')}
+    ${t.other_details.length ? '<div class="ex-mut">Other details: ' + esc(t.other_details.join('; ')) + '</div>' : ''}
+    ${t.candidate_references.length ? '<div class="ex-mut">Candidate references:<pre>' + esc(t.candidate_references.join('\n')) + '</pre></div>' : ''}
+    <h4>Parsed fields (edit to correct)</h4><div class="ex-grid">${EX_FIELDS.map(([k, lb]) => `<label>${lb}<input type="text" data-k="${k}" value="${esc(t[k])}"></label>`).join('')}</div>
+    <div class="ex-row" style="margin-top:10px"><label class="check"><input type="checkbox" id="exRv" ${t.reviewed ? 'checked' : ''}> I have checked this row</label><button class="btn" id="exSv">Save correction</button><span id="exSm" class="ex-mut"></span></div>
+    ${Object.keys(t.edited_fields).length ? '<div class="ex-mut">Corrected: ' + Object.entries(t.edited_fields).map(([k, v]) => k + ' (was "' + esc(v) + '")').join(', ') + '</div>' : ''}`;
+  if (t.page) exBlob(`/extractor/jobs/${EX.job}/rows/${t.row_number}/image`).then(u => { const i = $('#exImg'); if (i) { i.src = u; i.hidden = false; } }).catch(() => {});
+  const sb = $('#exSendBtn'); if (sb) sb.onclick = () => exSend(t.row_number);
+  const rs = $('#exResend'); if (rs) rs.onclick = async () => { try { await getJSON(`/payments/${l.payment_id}/resend`, {method: 'POST'}); toast('Retrying email…'); exWatch(t.row_number, 0); } catch (e) { toast(e.message); } };
+  $('#exSv').onclick = async () => {
+    const body = {fields: {}, reviewed: $('#exRv').checked};
+    $('#exDet').querySelectorAll('input[data-k]').forEach(i => {
+      const k = i.dataset.k;
+      if (k === 'amount') { if (i.value !== exFmt(t.amount) && i.value !== String(t.amount)) body.amount = i.value; }
+      else if (i.value !== String(t[k] ?? '')) body.fields[k] = i.value;
+    });
+    try {
+      Object.assign(t, await getJSON(`/extractor/jobs/${EX.job}/transactions/${t.row_number}`, {method: 'PATCH', body}));
+      await exLinks(); exRender(); exDetail(); $('#exSm').textContent = 'Saved';
+    } catch (e) { $('#exSm').textContent = e.message; }
+  };
 }
 
 async function boot() {

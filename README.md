@@ -206,3 +206,24 @@ followed by `python -m unittest discover -s tests -v`.
 - Keep a stable `SECRET_KEY`; changing it invalidates existing login tokens.
 - If email delivery is intermittent on Vercel, move it to a durable job queue
   instead of relying on in-process background tasks.
+
+
+## Statement extractor tab (added on branch `feature/bank-statement-extractor`)
+
+A **Statement extractor** tab sits beside Maintenance / Other receipts / Bank statements. It runs the OCR extractor in
+`bank_statement_extractor/` (see its README) inside the app, behind the normal sign-in.
+
+1. Upload a PDF (scanned or text) or Excel statement and press *Extract transactions*.
+2. For each credit choose the flat in the **Flat** column. *Fill suggested flats* only fills empty choices (from earlier
+   assignments of the same sender, or a flat number found in the description) and sends nothing.
+3. Press **Send receipt** on one transaction. This asks for confirmation, records the payment (method from the payment
+   type, reference = the real transaction ID/cheque number only) and emails the receipt PDF to the flat's saved email.
+   Only *Successful* rows (or rows you ticked "I have checked this row") can be sent; debits cannot.
+4. Safety: a row can produce one receipt only (fingerprint table `extractor_receipts`, also across re-uploads); an
+   existing payment with the same reference blocks a second one; a flat without a saved email blocks the send before
+   anything is recorded. Rows dated before the ledger start (`ledger.START`) must be sent as an "Other" receipt with a reason.
+
+Needs the `tesseract` binary for scanned PDFs (set `TESSERACT_CMD` if needed) and a long-running host: extraction jobs are
+kept in memory, so on serverless hosts (Vercel) the tab will not work reliably; Render or a local run is fine.
+
+Theme: the whole app now uses the extractor's colours; the primary button colour is `--btn` in `app/static/index.html`.

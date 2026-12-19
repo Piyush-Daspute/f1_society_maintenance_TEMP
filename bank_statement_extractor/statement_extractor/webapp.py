@@ -7,7 +7,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import APIRouter, FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel
 
@@ -15,7 +15,7 @@ from .export import write_csv, write_xlsx
 from .pipeline import extract_statement
 from .validation import parse_amount, parse_date
 
-app = FastAPI(title="Bank Statement Extractor")
+router = APIRouter()          # mounted by the standalone app below, or by a host app under its own prefix
 JOBS: dict = {}
 STATIC = Path(__file__).parent / "static"
 EDITABLE = {"post_date", "value_date", "payment_type", "name_role", "sender_name", "sender_uid", "bank_code", "ifsc",
@@ -35,12 +35,7 @@ def _serialize(t):
     return d
 
 
-@app.get("/", response_class=HTMLResponse)
-def index():
-    return (STATIC / "index.html").read_text(encoding="utf-8")
-
-
-@app.post("/api/extract")
+@router.post("/extract")
 async def extract(file: UploadFile = File(...)):
     name = file.filename or "statement"
     if not name.lower().endswith((".pdf", ".xlsx", ".xlsm")):
@@ -71,7 +66,7 @@ async def extract(file: UploadFile = File(...)):
     return {"job_id": job_id}
 
 
-@app.get("/api/jobs/{job_id}")
+@router.get("/jobs/{job_id}")
 def status(job_id: str):
     j = _job(job_id)
     out = {k: j[k] for k in ("id", "filename", "status", "progress", "message")}
@@ -80,7 +75,7 @@ def status(job_id: str):
     return out
 
 
-@app.get("/api/jobs/{job_id}/transactions")
+@router.get("/jobs/{job_id}/transactions")
 def transactions(job_id: str):
     j = _job(job_id)
     if not j["result"]:
@@ -94,7 +89,7 @@ class Edit(BaseModel):
     reviewed: bool | None = None
 
 
-@app.patch("/api/jobs/{job_id}/transactions/{row}")
+@router.patch("/jobs/{job_id}/transactions/{row}")
 def edit(job_id: str, row: int, body: Edit):
     j = _job(job_id)
     t = next((x for x in j["result"].transactions if x.row_number == row), None)
@@ -125,7 +120,7 @@ def edit(job_id: str, row: int, body: Edit):
     return _serialize(t)
 
 
-@app.get("/api/jobs/{job_id}/rows/{row}/image")
+@router.get("/jobs/{job_id}/rows/{row}/image")
 def row_image(job_id: str, row: int):
     j = _job(job_id)
     png = j["result"].row_images.get(row)
@@ -134,7 +129,7 @@ def row_image(job_id: str, row: int):
     return Response(png, media_type="image/png")
 
 
-@app.get("/api/jobs/{job_id}/export.{ext}")
+@router.get("/jobs/{job_id}/export.{ext}")
 def export(job_id: str, ext: str):
     j = _job(job_id)
     if ext not in ("xlsx", "csv") or not j["result"]:
@@ -144,3 +139,12 @@ def export(job_id: str, ext: str):
     txs = j["result"].transactions
     (write_xlsx(path, txs, j["result"].meta, j["filename"]) if ext == "xlsx" else write_csv(path, txs))
     return FileResponse(path, filename=f"{stem}.{ext}")
+
+
+app = FastAPI(title="Bank Statement Extractor")
+app.include_router(router, prefix="/api")
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    return (STATIC / "index.html").read_text(encoding="utf-8")
