@@ -49,6 +49,11 @@ def ensure_tables(conn):
             conn.execute(statement)
 
 
+def cleanup_jobs():
+    if _ext is not None:
+        _ext.cleanup_jobs()
+
+
 def fingerprints(transactions):
     """Stable id per statement row. Rows that look identical get an occurrence number, so two genuinely
     separate identical rows are distinct, while re-uploading the same statement gives the same ids."""

@@ -22,6 +22,7 @@ Sheets: Extracted Transactions, Review Required (reason + suggestion), Summary, 
 Columns include Post/Value Date, Original Description (never modified), Normalized Description, Payment Type,
 Sender/Payee Name, Sender UID, Bank/IFSC, Transaction ID, Account Identifier, Cheque Number, Amount, Direction,
 Balance, Flat, Other Details, Extraction Status, Confidence.
+Spreadsheet exports keep statement text as text; CSV prefixes formula-like values with an apostrophe.
 
 Status: **Successful** (all checks passed), **Partial** (minor uncertainty, e.g. an OCR repair or a vote),
 **Requires manual review** (conflict or unreliable field). Uncertain fields are left blank or flagged, never invented.
@@ -36,7 +37,7 @@ Status: **Successful** (all checks passed), **Partial** (minor uncertainty, e.g.
 - OCR repairs (O->0 in IFSC, `UP|`->`UPI`, ...) are recorded in notes.
 
 ## Tests
-`pip install -r requirements-dev.txt && pytest -q tests` (96 pass). `tests/test_real_statement.py` runs only
+`pip install -r requirements-dev.txt && pytest -q tests`. `tests/test_real_statement.py` runs only
 when `STATEMENT_PDF` and `VERIFIED_ROWS` are set, so no real data is in the repo.
 
 ## Privacy

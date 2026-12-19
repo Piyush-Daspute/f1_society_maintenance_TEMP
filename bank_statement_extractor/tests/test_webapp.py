@@ -1,17 +1,21 @@
+import os
 import time
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 from test_integration import make_xlsx
+from statement_extractor import webapp
 from statement_extractor.webapp import app
 
 client = TestClient(app)
 
 
-def run_job(tmp_path):
+def run_job(tmp_path, test_client=client):
     make_xlsx(tmp_path / "s.xlsx")
     with open(tmp_path / "s.xlsx", "rb") as fh:
-        job = client.post("/api/extract", files={"file": ("s.xlsx", fh.read())}).json()["job_id"]
+        job = test_client.post("/api/extract", files={"file": ("s.xlsx", fh.read())}).json()["job_id"]
     for _ in range(50):
-        if client.get(f"/api/jobs/{job}").json()["status"] != "running":
+        if test_client.get(f"/api/jobs/{job}").json()["status"] != "running":
             break
         time.sleep(0.1)
     return job
@@ -37,3 +41,14 @@ def test_upload_list_edit_export(tmp_path):
 def test_rejects_bad_upload():
     assert client.post("/api/extract", files={"file": ("a.txt", b"x")}).status_code == 400
     assert client.get("/").status_code == 200
+
+
+def test_shutdown_removes_job_files(tmp_path, monkeypatch):
+    monkeypatch.setattr("statement_extractor.webapp.tempfile.tempdir", str(tmp_path))
+    with TestClient(app) as test_client:
+        job = run_job(tmp_path, test_client)
+        job_folder = webapp.JOBS[job]["folder"]
+        assert os.path.isdir(job_folder)
+        test_client.get(f"/api/jobs/{job}/export.xlsx")
+        assert os.path.isfile(os.path.join(job_folder, "s_extracted.xlsx"))
+    assert not Path(job_folder).exists()

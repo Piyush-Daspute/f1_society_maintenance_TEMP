@@ -70,6 +70,9 @@ def _write_table(ws, headers, rows, widths):
         c.alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
     for r in rows:
         ws.append(r)
+        for cell in ws[ws.max_row]:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
     for i, w in enumerate(widths, 1):
         ws.column_dimensions[get_column_letter(i)].width = w
     ws.freeze_panes = "A2"
@@ -214,5 +217,7 @@ def write_csv(path: str, transactions: list):
                     v = v.isoformat() if v else ""
                 elif kind == "money":
                     v = f"{v:.2f}" if v is not None else ""
+                if isinstance(v, str) and v.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
+                    v = "'" + v
                 row.append("" if v is None else v)
             w.writerow(row)

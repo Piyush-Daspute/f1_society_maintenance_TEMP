@@ -120,6 +120,12 @@ class ExtractorTabTests(unittest.TestCase):
         assert self.client.post(self.url("/assign-suggested")).json()["assigned"] == 2
         assert self.client.post(self.url("/assign-suggested")).json()["assigned"] == 0
 
+    def test_app_shutdown_cleans_extraction_job(self):
+        with TestClient(main.app):
+            assert os.path.isdir(self.dir.name)
+        assert not os.path.exists(self.dir.name)
+        assert self.job not in extractor_api._ext.JOBS
+
 
 if __name__ == "__main__":
     unittest.main()

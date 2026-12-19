@@ -9,6 +9,7 @@ from statement_extractor import row_extractor
 from statement_extractor.export import write_csv, write_xlsx
 from statement_extractor.models import RawRow
 from statement_extractor.pipeline import extract_statement
+from statement_extractor.transaction_builder import build_transaction
 
 FOOT = "AT 16902 ANAND NAGAR, THANE\n(WEST )"
 ROWS = [
@@ -53,6 +54,24 @@ def test_excel_with_no_header_is_rejected_clearly(tmp_path):
     wb = Workbook(); wb.active.append(["nothing", "here"]); wb.save(tmp_path / "x.xlsx")
     with pytest.raises(ValueError):
         extract_statement(str(tmp_path / "x.xlsx"))
+
+
+def test_exported_statement_text_is_not_interpreted_as_a_formula(tmp_path):
+    raw = RawRow(page=1, row_on_page=1, method="excel", post_date="01-04-2025",
+                 value_date="01-04-2025", description="=1+1", credit="1.00")
+    transaction = build_transaction(raw, 1)
+
+    xlsx = tmp_path / "safe.xlsx"
+    write_xlsx(str(xlsx), [transaction])
+    ws = load_workbook(xlsx)["Extracted Transactions"]
+    headers = [cell.value for cell in ws[1]]
+    formula_text = ws.cell(2, headers.index("Original Description") + 1)
+    assert formula_text.value == "=1+1" and formula_text.data_type == "s"
+
+    csv_path = tmp_path / "safe.csv"
+    write_csv(str(csv_path), [transaction])
+    lines = csv_path.read_text(encoding="utf-8-sig")
+    assert "'=1+1" in lines
 
 
 def test_unsupported_type(tmp_path):

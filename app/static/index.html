@@ -191,22 +191,32 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
 .ex-card h2{margin:0 0 4px;font-size:1.15rem}
 .ex-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .ex-row .grow{flex:1;min-width:180px}
+#exFile{height:36px;font-size:.88rem}
+#exFile::file-selector-button,#exGo{width:150px;height:36px;padding:0 12px;border-radius:8px;font-size:.88rem}
+#exFile::file-selector-button{margin-right:10px;border:0;background:linear-gradient(rgba(0,0,0,.12),rgba(0,0,0,.12)),var(--btn);color:var(--btn-ink);font:600 .88rem var(--sans);cursor:pointer}
+#exFile::file-selector-button:hover{background:linear-gradient(rgba(0,0,0,.2),rgba(0,0,0,.2)),var(--btn)}
 .ex-bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:8px}
 .ex-bar i{display:block;height:100%;background:var(--btn);width:0;transition:width .3s}
 .ex-filters button{padding:7px 14px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .ex-filters button.on{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
-.ex-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:14px}
+.ex-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(340px,1fr);gap:10px}
 @media(max-width:1100px){.ex-layout{grid-template-columns:1fr}}
-.ex-tw{max-height:70vh;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
-.ex-tw table{border-collapse:collapse;width:100%;font-size:13px}
-.ex-tw th,.ex-tw td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.ex-tw{max-height:70vh;overflow-x:hidden;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.ex-tw table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:13px}
+.ex-tw th,.ex-tw td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-tw th{text-align:center}
+.ex-tw th:nth-child(7),.ex-tw td:nth-child(7){text-align:center}
+.ex-tw td.debit-name{text-align:center}
+.ex-tw th:nth-child(1){width:4%}.ex-tw th:nth-child(2){width:15%}.ex-tw th:nth-child(3){width:10%}
+.ex-tw th:nth-child(4){width:12%}.ex-tw th:nth-child(5){width:17%}.ex-tw th:nth-child(6){width:10%}
+.ex-tw th:nth-child(7){width:15%}.ex-tw th:nth-child(8){width:17%}
 .ex-tw th{position:sticky;top:0;background:var(--card);z-index:1}
 .ex-tw tbody tr{cursor:pointer}.ex-tw tbody tr:hover{background:rgba(70,100,170,.09)}
 .ex-tw tr.sel{outline:2px solid var(--accent);outline-offset:-2px}
 .ex-tw td.r{text-align:right;font-variant-numeric:tabular-nums}
-.ex-tw select{padding:4px 6px;width:128px;font-size:12.5px}
+.ex-tw select{padding:4px 6px;width:100%;max-width:128px;min-width:0;font-size:12.5px}
 .tag{padding:1px 8px;border-radius:10px;font-size:12px;color:#fff;display:inline-block}
-.tag.Successful{background:var(--paid)}.tag.Partial{background:var(--part)}.tag.Requires{background:var(--late)}
+.tag.Successful{background:#246b38}.tag.Partial{background:var(--part)}.tag.Requires{background:var(--late)}
 .ex-detail{position:sticky;top:10px;align-self:start;max-height:92vh;overflow:auto}
 .ex-detail pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0;font:12.5px/1.4 ui-monospace,Consolas,monospace}
 .ex-detail h4{margin:12px 0 6px}
@@ -216,11 +226,15 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
 .ex-iss{margin:4px 0;padding:6px 8px;border-left:4px solid var(--part);background:var(--bg)}
 .ex-iss.review{border-color:var(--late)}.ex-iss.info{border-color:var(--line)}
 .ex-send{background:var(--paid-bg);border:1px solid var(--paid);border-radius:10px;padding:10px 12px;margin:10px 0}
+.ex-send .ex-receipt-summary{font-size:.88rem;line-height:1.35}
 .ex-send.bad{background:rgba(192,57,43,.08);border-color:var(--late)}
+.ex-send.sent{border-color:#4ca879}
 .ex-send.off{background:var(--bg);border-color:var(--line)}
 .ex-mut{color:var(--muted)}
 .ex-chip{font-size:.72rem;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
-.ex-chip.sent{color:var(--paid);border-color:var(--paid)}.ex-chip.failed{color:var(--late);border-color:var(--late)}.ex-chip.pending{color:var(--part);border-color:var(--part)}
+.ex-chip.sent{color:var(--paid);border-color:var(--paid)}.ex-chip.failed{color:var(--late);border-color:var(--late)}.ex-chip.pending,.ex-chip.no_email{color:var(--part);border-color:var(--part)}
+@media(prefers-color-scheme:dark){.ex-send.sent{background:#153629}.ex-chip.sent{color:#4ca879;border-color:#4ca879}}
+@media(prefers-color-scheme:light){.ex-send.sent{background:#e2eee2;border-color:#286d3d}.ex-chip.sent{color:#286d3d;border-color:#286d3d}}
 </style>
 </head>
 <body>
@@ -336,7 +350,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
     <main class="ex-wrap">
       <section class="ex-card">
         <h2>Statement extractor</h2>
-        <div class="sub">Upload a bank statement (scanned PDF, text PDF or Excel). Each credit is split into sender, payment type, transaction ID, cheque number and more. Choose the flat for a credit, then press <b>Send receipt</b> for that one transaction. Nothing is recorded or emailed until you press it.</div>
+        <div class="sub">Upload a bank statement (scanned PDF, text PDF or Excel)</div>
         <div class="ex-row">
           <input type="file" id="exFile" accept=".pdf,.xlsx,.xlsm" class="grow">
           <button class="btn" id="exGo">Extract transactions</button>
@@ -353,7 +367,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.85rem;margin-top:10
           <button class="btn ghost" id="exCs">Download CSV</button>
         </section>
         <div class="ex-layout">
-          <div class="ex-tw"><table><thead><tr><th>#</th><th>Date</th><th>Type</th><th>Name</th><th>Transaction ID / Cheque</th><th>Amount</th><th>Status</th><th>Flat</th><th>Receipt</th></tr></thead><tbody id="exTb"></tbody></table></div>
+          <div class="ex-tw"><table><thead><tr><th>#</th><th>Date</th><th>Type</th><th>Name</th><th>Transaction ID</th><th>Amount</th><th>Status</th><th>Flat</th></tr></thead><tbody id="exTb"></tbody></table></div>
           <div class="ex-card ex-detail" id="exDet"><span class="ex-mut">Select a row to see its original description, the parsed fields and why it was flagged.</span></div>
         </div>
       </div>
@@ -1234,6 +1248,10 @@ async function openSettings() {
 /* ── statement extractor tab ── */
 const EX = {cat: {}, job: '', T: [], L: {}, F: 'all', SEL: null, start: '', checked: false, ok: true};
 const exFmt = a => a ? Number(a).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '';
+const exDate = value => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : String(value || '');
+};
 const exCls = s => String(s || '').split(' ')[0];
 async function exBlob(path) {
   const r = await api(path);
@@ -1277,6 +1295,11 @@ function exCounts() {
   const c = {all: EX.T.length, Successful: 0, Partial: 0, Requires: 0};
   EX.T.forEach(t => c[exCls(t.status)]++); return c;
 }
+function exStatusLabel(status) {
+  if (status === 'Successful') return 'Extracted';
+  if (status === 'Requires manual review') return 'Review';
+  return status;
+}
 function exFlatSelect(row, t) {
   const l = EX.L[row] || {}, sent = !!l.payment_id;
   if (t.direction !== 'Credit') return '<span class="ex-mut">debit</span>';
@@ -1285,35 +1308,36 @@ function exFlatSelect(row, t) {
     `<option value="">${sug ? 'Suggested: ' + esc((dashboardFlats.find(f => f.id === sug) || {}).flat_number || '?') : 'Choose flat'}</option>` +
     dashboardFlats.map(f => `<option value="${f.id}"${f.id === l.flat_id ? ' selected' : ''}>${esc(f.flat_number)} · ${esc(f.owner_name || '')}</option>`).join('') + '</select>';
 }
-function exReceiptCell(row, t) {
+function exStatusCell(row, t) {
   const l = EX.L[row] || {};
   if (l.payment_id) {
     const st = l.email_status || 'pending';
-    return `<span class="ex-chip ${st}">${esc(l.receipt_no)} · ${st === 'sent' ? 'emailed' : st === 'failed' ? 'email failed' : st === 'no_email' ? 'no email' : 'sending…'}</span>`;
+    const state = st === 'sent' ? 'sent' : st === 'failed' ? 'failed' : st === 'no_email' ? 'no_email' : 'pending';
+    const label = st === 'sent' ? 'Emailed' : st === 'failed' ? 'Email failed' : st === 'no_email' ? 'No email' : 'Sending...';
+    const title = st === 'sent' ? `Receipt ${l.receipt_no || ''}; emailed to ${l.email_to || ''}`
+      : st === 'failed' ? (l.email_error || 'Email could not be sent.')
+      : st === 'no_email' ? 'No email address is saved for this flat.'
+      : 'Receipt email is being sent.';
+    return `<span class="ex-chip ${state}" title="${esc(title)}">${label}</span>`;
   }
-  if (t.direction !== 'Credit') return '';
-  const flat = dashboardFlats.find(f => f.id === l.flat_id);
-  const why = l.blocked || (!flat ? 'Choose the flat first' : !flat.email ? `Flat ${flat.flat_number} has no saved email. Add it on the Maintenance tab.` : '');
-  return `<button class="btn small" data-send="${row}" ${why ? 'disabled' : ''} title="${esc(why || 'Record this payment and email the receipt')}">Send receipt</button>`;
+  return `<span class="tag ${exCls(t.status)}">${esc(exStatusLabel(t.status))}</span>`;
 }
 function exRender() {
   const c = exCounts();
-  $('#exTabs').innerHTML = [['all', 'All'], ['Requires', 'Needs review'], ['Partial', 'Partial'], ['Successful', 'Successful']]
+  $('#exTabs').innerHTML = [['all', 'All'], ['Requires', 'Needs review'], ['Partial', 'Partial'], ['Successful', 'Extracted']]
     .map(([k, l]) => `<button class="${EX.F === k ? 'on' : ''}" data-k="${k}">${l} (${c[k]})</button>`).join('');
   $('#exTabs').querySelectorAll('button').forEach(b => b.onclick = () => { EX.F = b.dataset.k; exRender(); });
   const q = $('#exQ').value.toLowerCase();
   const rows = EX.T.filter(t => (EX.F === 'all' || t.status.startsWith(EX.F)) && (!q || JSON.stringify(t).toLowerCase().includes(q)));
   $('#exTb').innerHTML = rows.map(t => `<tr data-r="${t.row_number}" class="${EX.SEL === t.row_number ? 'sel' : ''}">
-    <td>${t.row_number}</td><td>${esc(t.post_date)}</td><td>${esc(t.payment_type)}</td><td>${esc(t.sender_name)}</td>
+    <td>${t.row_number}</td><td>${esc(exDate(t.post_date))}</td><td>${esc(t.payment_type)}</td><td class="${t.direction === 'Debit' ? 'debit-name' : ''}">${esc(t.sender_name)}</td>
     <td>${esc(t.transaction_id || t.cheque_number)}</td><td class="r">${t.direction === 'Debit' ? '-' : ''}${exFmt(t.amount)}</td>
-    <td><span class="tag ${exCls(t.status)}">${esc(t.status.replace('Requires manual review', 'Review'))}</span></td>
-    <td>${exFlatSelect(t.row_number, t)}</td><td>${exReceiptCell(t.row_number, t)}</td></tr>`).join('');
+    <td>${exStatusCell(t.row_number, t)}</td><td>${exFlatSelect(t.row_number, t)}</td></tr>`).join('');
   $('#exTb').querySelectorAll('tr').forEach(tr => tr.onclick = () => { EX.SEL = +tr.dataset.r; exRender(); exDetail(); });
   $('#exTb').querySelectorAll('select[data-flat]').forEach(s => {
     s.onclick = e => e.stopPropagation();
     s.onchange = () => exAssign(+s.dataset.flat, s.value ? +s.value : null);
   });
-  $('#exTb').querySelectorAll('button[data-send]').forEach(b => b.onclick = e => { e.stopPropagation(); exSend(+b.dataset.send); });
 }
 async function exAssign(row, flatId) {
   try {
@@ -1376,20 +1400,21 @@ function exDetail() {
   let send = '';
   if (t.direction === 'Credit') {
     const pick = EX.cat[t.row_number] || {category: 'maintenance', comment: ''};
-    if (l.payment_id) send = `<div class="ex-send ${l.email_status === 'failed' ? 'bad' : ''}"><b>Receipt ${esc(l.receipt_no)}</b> · ${esc(l.email_status === 'sent' ? 'emailed to ' + l.email_to : l.email_status === 'failed' ? 'email failed: ' + (l.email_error || '') : l.email_status === 'no_email' ? 'no email saved for the flat' : 'sending…')}
+    if (l.payment_id) send = `<div class="ex-send ${l.email_status === 'failed' ? 'bad' : l.email_status === 'sent' ? 'sent' : ''}"><div class="ex-receipt-summary"><b>Receipt ${esc(l.receipt_no)}</b> · ${esc(l.email_status === 'sent' ? 'emailed to ' + l.email_to : l.email_status === 'failed' ? 'email failed: ' + (l.email_error || '') : l.email_status === 'no_email' ? 'no email saved for the flat' : 'sending…')}</div>
       ${l.email_status === 'failed' ? `<div class="bank-actions"><button class="btn small" id="exResend">Retry email</button></div>` : ''}</div>`;
     else {
       const why = l.blocked || (!flat ? 'Choose the flat to enable this.' : !flat.email ? `Flat ${flat.flat_number} has no saved email. Add it on the Maintenance tab (open the flat).` : '');
-      send = `<div class="ex-send ${why ? 'off' : ''}"><b>Send receipt</b>
-      <div class="note">${esc(why || `To flat ${flat.flat_number} (${flat.owner_name || 'owner not set'}): ${flat.email}`)}</div>
+      const moveFlatHint = why === 'Choose the flat to enable this.';
+      const note = moveFlatHint ? '' : why || `To flat ${flat.flat_number} (${flat.owner_name || 'owner not set'}): ${flat.email}`;
+      send = `<div class="ex-send ${why ? 'off' : ''}"><b>${moveFlatHint ? '[Choose the flat to enable this.] ' : ''}Send receipt</b>
+      ${note ? `<div class="note">${esc(note)}</div>` : ''}
       <div class="ex-grid" style="margin-top:6px"><label>Receipt type<select id="exCat"><option value="maintenance"${pick.category === 'maintenance' ? ' selected' : ''}>Maintenance</option><option value="other"${pick.category === 'other' ? ' selected' : ''}>Other (not monthly maintenance)</option></select></label>
       <label ${pick.category === 'other' ? '' : 'hidden'} id="exWhyL">Reason on receipt<input type="text" id="exWhy" maxlength="200" placeholder="e.g. Parking contribution" value="${esc(pick.comment)}"></label></div>
       <div class="bank-actions"><button class="btn small" id="exSendBtn" ${why ? 'disabled' : ''}>Send receipt</button></div></div>`;
     }
   }
-  $('#exDet').innerHTML = `<b>Row ${t.row_number} · page ${t.page ?? ''}</b> <span class="tag ${exCls(t.status)}">${esc(t.status)}</span> <span class="ex-mut">confidence ${t.confidence}</span>
-    ${send}
-    <div class="ex-mut">Original description (never changed)</div><pre>${esc(t.original_description)}</pre>
+  $('#exDet').innerHTML = `${send}
+    <div class="ex-mut">Original description</div><pre>${esc(t.original_description)}</pre>
     ${t.page ? '<img id="exImg" alt="statement row" hidden>' : ''}
     ${t.issues.map(i => `<div class="ex-iss ${i.severity}"><b>${esc(i.message)}</b>${i.suggestion ? '<br><span class="ex-mut">' + esc(i.suggestion) + '</span>' : ''}</div>`).join('')}
     ${t.other_details.length ? '<div class="ex-mut">Other details: ' + esc(t.other_details.join('; ')) + '</div>' : ''}

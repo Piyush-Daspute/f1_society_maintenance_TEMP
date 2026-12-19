@@ -421,6 +421,7 @@ try:
 finally:
     _boot.close()
 app.include_router(extractor_api.build_router(auth, conn_dep, email_receipt), dependencies=[Depends(auth)])
+app.router.add_event_handler("shutdown", extractor_api.cleanup_jobs)
 
 STATIC = Path(__file__).resolve().parent / "static"
 

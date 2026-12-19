@@ -9,4 +9,4 @@
 - Known flagged-and-wrong rows in the full run: 4 (names `PRAMOD WM`, `PARTHA S$`, bank code `U0B`; one more unresolved vote).
 - Caveats: verification was a visual comparison on downsized page images by the tool author; the other ~224 rows
   rely on automated checks and have not been individually eyeballed. No overall accuracy percentage is claimed.
-- Tests: 96 automated tests pass, including a synthetic image-only PDF through real OCR.
+- Tests: the automated suite passes; image-only OCR tests require Tesseract, and the real-statement test requires local statement data.
