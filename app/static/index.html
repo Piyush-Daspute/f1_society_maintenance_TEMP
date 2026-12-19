@@ -1232,7 +1232,7 @@ async function openSettings() {
 
 
 /* ── statement extractor tab ── */
-const EX = {job: '', T: [], L: {}, F: 'all', SEL: null, start: '', checked: false, ok: true};
+const EX = {cat: {}, job: '', T: [], L: {}, F: 'all', SEL: null, start: '', checked: false, ok: true};
 const exFmt = a => a ? Number(a).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '';
 const exCls = s => String(s || '').split(' ')[0];
 async function exBlob(path) {
@@ -1327,8 +1327,12 @@ async function exSend(row) {
   if (!flat) { toast('Choose the flat first.'); return; }
   const date = t.value_date || t.post_date;
   let body = {category: 'maintenance', comment: ''};
-  if (EX.start && String(date).slice(0, 7) < EX.start) {
-    const why = prompt(`This payment is dated ${date}, before maintenance records start (${EX.start}).\nIt will be sent as an "Other" receipt. Reason shown on the receipt:`, 'Maintenance ' + date);
+  const pick = EX.cat[row] || {category: 'maintenance', comment: ''};
+  const old = EX.start && String(date).slice(0, 7) < EX.start;
+  if (old || pick.category === 'other') {
+    const why = (pick.category === 'other' && pick.comment.trim()) ? pick.comment.trim() : prompt(
+      (old ? `This payment is dated ${date}, before maintenance records start (${EX.start}).\n` : '') +
+      'It will be sent as an "Other" receipt (not counted as monthly maintenance). Reason shown on the receipt:', 'Maintenance ' + date);
     if (!why || !why.trim()) return;
     body = {category: 'other', comment: why.trim()};
   }
@@ -1371,12 +1375,15 @@ function exDetail() {
   const flat = dashboardFlats.find(f => f.id === l.flat_id);
   let send = '';
   if (t.direction === 'Credit') {
+    const pick = EX.cat[t.row_number] || {category: 'maintenance', comment: ''};
     if (l.payment_id) send = `<div class="ex-send ${l.email_status === 'failed' ? 'bad' : ''}"><b>Receipt ${esc(l.receipt_no)}</b> · ${esc(l.email_status === 'sent' ? 'emailed to ' + l.email_to : l.email_status === 'failed' ? 'email failed: ' + (l.email_error || '') : l.email_status === 'no_email' ? 'no email saved for the flat' : 'sending…')}
       ${l.email_status === 'failed' ? `<div class="bank-actions"><button class="btn small" id="exResend">Retry email</button></div>` : ''}</div>`;
     else {
       const why = l.blocked || (!flat ? 'Choose the flat to enable this.' : !flat.email ? `Flat ${flat.flat_number} has no saved email. Add it on the Maintenance tab (open the flat).` : '');
       send = `<div class="ex-send ${why ? 'off' : ''}"><b>Send receipt</b>
       <div class="note">${esc(why || `To flat ${flat.flat_number} (${flat.owner_name || 'owner not set'}): ${flat.email}`)}</div>
+      <div class="ex-grid" style="margin-top:6px"><label>Receipt type<select id="exCat"><option value="maintenance"${pick.category === 'maintenance' ? ' selected' : ''}>Maintenance</option><option value="other"${pick.category === 'other' ? ' selected' : ''}>Other (not monthly maintenance)</option></select></label>
+      <label ${pick.category === 'other' ? '' : 'hidden'} id="exWhyL">Reason on receipt<input type="text" id="exWhy" maxlength="200" placeholder="e.g. Parking contribution" value="${esc(pick.comment)}"></label></div>
       <div class="bank-actions"><button class="btn small" id="exSendBtn" ${why ? 'disabled' : ''}>Send receipt</button></div></div>`;
     }
   }
@@ -1391,6 +1398,11 @@ function exDetail() {
     <div class="ex-row" style="margin-top:10px"><label class="check"><input type="checkbox" id="exRv" ${t.reviewed ? 'checked' : ''}> I have checked this row</label><button class="btn" id="exSv">Save correction</button><span id="exSm" class="ex-mut"></span></div>
     ${Object.keys(t.edited_fields).length ? '<div class="ex-mut">Corrected: ' + Object.entries(t.edited_fields).map(([k, v]) => k + ' (was "' + esc(v) + '")').join(', ') + '</div>' : ''}`;
   if (t.page) exBlob(`/extractor/jobs/${EX.job}/rows/${t.row_number}/image`).then(u => { const i = $('#exImg'); if (i) { i.src = u; i.hidden = false; } }).catch(() => {});
+  const ct = $('#exCat');
+  if (ct) {
+    const save = () => { EX.cat[t.row_number] = {category: ct.value, comment: $('#exWhy').value}; $('#exWhyL').hidden = ct.value !== 'other'; };
+    ct.onchange = save; $('#exWhy').oninput = save;
+  }
   const sb = $('#exSendBtn'); if (sb) sb.onclick = () => exSend(t.row_number);
   const rs = $('#exResend'); if (rs) rs.onclick = async () => { try { await getJSON(`/payments/${l.payment_id}/resend`, {method: 'POST'}); toast('Retrying email…'); exWatch(t.row_number, 0); } catch (e) { toast(e.message); } };
   $('#exSv').onclick = async () => {
