@@ -8,7 +8,7 @@ MONTHS = {"jan": "Jan", "feb": "Feb", "mar": "Mar", "apr": "Apr", "may": "May", 
           "jul": "Jul", "aug": "Aug", "sep": "Sep", "oct": "Oct", "nov": "Nov", "dec": "Dec"}
 
 
-def analyze_remark(remark: str, uid_tag: str = "") -> dict:
+def analyze_remark(remark: str) -> dict:
     text = remark or ""
     out = {"flat": "", "flat_confidence": "", "purpose": "", "months": [], "notes": []}
     explicit = re.search(r"(?<![A-Za-z0-9])F\s?1\s?([1-9]\d{2})(?!\d)", text, re.I)

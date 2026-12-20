@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from decimal import Decimal
+
 
 from . import bank_codes
 from .description_parser import parse_description
@@ -11,10 +11,6 @@ from .scoring import score_transaction
 from .validation import parse_amount, parse_date
 
 CHEQUE_EXPECTED = {"cheque_presented", "cheque_dr_thru", "cheque_xfer", "cheque_clearing", "cash_cheque"}
-
-
-def _digits_only(s: str) -> str:
-    return re.sub(r"\D", "", s or "")
 
 
 def build_transaction(raw: RawRow, row_number: int) -> Transaction:

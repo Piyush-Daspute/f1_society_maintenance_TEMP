@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 
 from .models import Issue, ParsedFields
-from .normalize import join_wrapped
 from .sender_parsers import clean_name, fix_digits
 
 _GENERIC_PAYEE = {"sbi", "trf", "bt", "by tr", "trf to tdr"}
@@ -25,7 +24,7 @@ def _of_account(body, p: ParsedFields, role: str):
 def parse_cheque_presented(body, p: ParsedFields):
     s = " ".join(body)
     m = re.match(r"^Chq\s*No\.?\s*(?P<no>\d{4,8})\s+(?P<bank>[A-Za-z]{3})\s+(?P<payee>.+)$", s)
-    if m:                                                   # "Chq No. 319510 UBI   MANGALAM SECURITY SERVICE"
+    if m:                                                   # "Chq No. 319510 UBI   ACME SECURITY SERVICE"
         p.cheque_no_desc, p.bank_code = m["no"], m["bank"].upper()
         p.name, p.name_role = clean_name(m["payee"]), "Payee"
         return

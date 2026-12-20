@@ -1,4 +1,4 @@
-"""Shared payment-recording operations used by manual and bank-import flows."""
+"""Shared payment-recording operations used by manual and statement-extractor flows."""
 import os
 from datetime import date, datetime
 from zoneinfo import ZoneInfo

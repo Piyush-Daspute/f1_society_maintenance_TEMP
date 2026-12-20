@@ -1,8 +1,7 @@
 services:
   - type: web
     name: f1-society-maintenance
-    runtime: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    runtime: docker            # Docker is needed so Tesseract OCR is installed (Statement extractor tab)
+    dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
     autoDeploy: true

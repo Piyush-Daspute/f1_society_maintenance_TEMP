@@ -1,4 +1,4 @@
-"""Command line: python -m statement_extractor extract <file> | serve | gui"""
+"""Command line: python -m statement_extractor extract <file> [-o folder] [--name base] [--sanitize]"""
 from __future__ import annotations
 
 import argparse
@@ -31,17 +31,6 @@ def cmd_extract(a):
     print(f"\n{len(txs)} transactions in {res.meta['seconds']} s -> {counts}\nExcel: {xlsx}\nCSV:   {csvp}")
 
 
-def cmd_serve(a):
-    import uvicorn
-    import threading
-    import webbrowser
-    url = f"http://127.0.0.1:{a.port}"
-    if not a.no_browser:
-        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    print(f"Statement extractor running at {url}  (press Ctrl+C to stop)")
-    uvicorn.run("statement_extractor.webapp:app", host="127.0.0.1", port=a.port, log_level="warning")
-
-
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="statement_extractor", description="Bank statement description parser and transaction extractor")
     ap.add_argument("--version", action="version", version=__version__)
@@ -52,13 +41,10 @@ def main(argv=None):
     e.add_argument("--name", help="base file name for the outputs")
     e.add_argument("--sanitize", action="store_true", help="replace names/identifiers with fake values (for sharing)")
     e.set_defaults(fn=cmd_extract)
-    s = sub.add_parser("serve", help="start the local review screen in your browser")
-    s.add_argument("--port", type=int, default=8765)
-    s.add_argument("--no-browser", action="store_true")
-    s.set_defaults(fn=cmd_serve)
     a = ap.parse_args(argv)
     if not getattr(a, "fn", None):
-        a = ap.parse_args(["serve"])
+        ap.print_help()
+        return 0
     try:
         a.fn(a)
     except Exception as exc:           # friendly message instead of a traceback for end users

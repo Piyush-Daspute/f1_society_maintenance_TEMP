@@ -120,7 +120,7 @@ def _parse_tsv(tsv: str, scale: int) -> OcrResult:
         parts = [ws[0].text]
         for prev, cur in zip(ws, ws[1:]):
             gap = cur.left - (prev.left + prev.width)
-            # a wide gap is a column-like separator in the bank's narration ("UBI   MANGALAM")
+            # a wide gap is a column-like separator in the bank's narration ("UBI   ACME")
             parts.append("   " if gap > 2.4 * char_w else " ")
             parts.append(cur.text)
         out_lines.append("".join(parts))

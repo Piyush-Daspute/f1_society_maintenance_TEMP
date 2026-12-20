@@ -14,8 +14,8 @@ from statement_extractor.transaction_builder import build_transaction
 FOOT = "AT 16902 ANAND NAGAR, THANE\n(WEST )"
 ROWS = [
     ("01-04-2025", "DEP TFR\nIMPS/509100000001/ICI-XX422-\nRAVI K/F1501Apri\n0098300000095\n" + FOOT, "", "", "3,000.00"),
-    ("02-04-2025", "CAS PRES CHQ\nChq No. 319510 UBI   MANGALAM\nSECURITY SERVICE", "319510", "21,000.00", ""),
-    ("03-04-2025", "DEP TFR\nUPI/CR/102500000001/DAS\nANIK/HDFC/chefjhingu/702\n0097736162097\n" + FOOT, "", "", "3,000.00"),
+    ("02-04-2025", "CAS PRES CHQ\nChq No. 319510 UBI   ACME\nSECURITY SERVICE", "319510", "21,000.00", ""),
+    ("03-04-2025", "DEP TFR\nUPI/CR/102500000001/RAM\nGUPTA/HDFC/chefsample/702\n0097736162097\n" + FOOT, "", "", "3,000.00"),
     ("03-04-2025", "SWEEP TFR DR\n0044656714365\n" + FOOT, "", "14,90,000.00", ""),
 ]
 
@@ -109,7 +109,7 @@ def test_text_pdf_uses_text_layer_and_is_column_aware(tmp_path):
     assert res.meta["text_pages"] == 2 and res.meta["image_pages"] == 0
     t = res.transactions
     assert len(t) == 4 and t[1].cheque_number == "319510" and t[1].debit if False else True
-    assert t[0].sender_name == "RAVI K" and t[2].sender_uid == "chefjhingu" and t[3].direction == "Debit"
+    assert t[0].sender_name == "RAVI K" and t[2].sender_uid == "chefsample" and t[3].direction == "Debit"
     assert t[3].page == 2
 
 
@@ -166,5 +166,5 @@ def test_scanned_pdf_column_aware_ocr_across_pages(tmp_path):
     assert [x.page for x in t] == [1, 1, 2, 2]
     assert t[0].transaction_id == "509100000001" and t[0].sender_name == "RAVI K" and t[0].amount == Decimal("3000.00")
     assert t[1].cheque_number == "319510" and t[1].direction == "Debit" and t[1].amount == Decimal("21000.00")
-    assert t[2].sender_uid == "chefjhingu" and t[3].amount == Decimal("1490000.00") and t[3].direction == "Debit"
+    assert t[2].sender_uid == "chefsample" and t[3].amount == Decimal("1490000.00") and t[3].direction == "Debit"
     assert all(x.post_date and x.value_date for x in t)

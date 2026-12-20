@@ -94,8 +94,8 @@ def test_neft_bad_utr_length_is_flagged_not_accepted_silently():
 
 # ------------------------------------------------------------------ UPI
 def test_upi_wrapped_name_and_fields():
-    p = P("DEP TFR\nUPI/CR/102500000001/DAS\nANIK/HDFC/chefjhingu/702\n0097736162097" + FOOT)
-    assert (p.direction_hint, p.tx_id, p.name, p.bank_code, p.uid, p.remark) == ("Credit", "102500000001", "DAS ANIK", "HDFC", "chefjhingu", "702")
+    p = P("DEP TFR\nUPI/CR/102500000001/RAM\nGUPTA/HDFC/chefsample/702\n0097736162097" + FOOT)
+    assert (p.direction_hint, p.tx_id, p.name, p.bank_code, p.uid, p.remark) == ("Credit", "102500000001", "RAM GUPTA", "HDFC", "chefsample", "702")
     assert p.tx_id_type == "UPI RRN"
 
 
@@ -121,13 +121,13 @@ def test_upi_remark_continues_over_lines_and_mentions_cheque():
 
 # ------------------------------------------------------------------ INB
 def test_inb_mbs_user_example():
-    p = P("DEP TFR\nINB MBS\nRKGAIKWAD604MaintNOCapril\n0010995170996 OF Mr. ROHIDAS\nKISAN GAIK" + FOOT)
-    assert (p.payment_type, p.uid, p.account, p.name) == ("INB MBS", "RKGAIKWAD", "0010995170996", "ROHIDAS KISAN GAIK")
+    p = P("DEP TFR\nINB MBS\nRKSHARMA604MaintNOCapril\n0010000000001 OF Mr. RAJESH\nKUMAR SHARMA" + FOOT)
+    assert (p.payment_type, p.uid, p.account, p.name) == ("INB MBS", "RKSHARMA", "0010000000001", "RAJESH KUMAR SHARMA")
     assert p.tx_id == ""                      # an account number repeated every month is not a transaction id
 
 
 def test_inb_without_mbs_and_free_text_remark():
-    p = P("DEP TFR\nINB SUKUR Main Apr Jun 25\n0020321043906 OF Mr. NIRAJ\nKUMAR" + FOOT)
+    p = P("DEP TFR\nINB SUKUR Main Apr Jun 25\n0020000000003 OF Mr. NIRAJ\nKUMAR" + FOOT)
     assert p.payment_type == "INB" and p.remark == "SUKUR Main Apr Jun 25" and p.name == "NIRAJ KUMAR" and p.uid == ""
 
 
@@ -138,8 +138,8 @@ def test_inb_flat_in_remark_same_line():
 
 # ------------------------------------------------------------------ cheques & others
 def test_cheque_presented_user_example():
-    p = P("CAS PRES CHQ\nChq No. 319510 UBI   MANGALAM\nSECURITY SERVICE")
-    assert (p.payment_type, p.cheque_no_desc, p.bank_code, p.name, p.name_role) == ("Cheque", "319510", "UBI", "MANGALAM SECURITY SERVICE", "Payee")
+    p = P("CAS PRES CHQ\nChq No. 319510 UBI   ACME\nSECURITY SERVICE")
+    assert (p.payment_type, p.cheque_no_desc, p.bank_code, p.name, p.name_role) == ("Cheque", "319510", "UBI", "ACME SECURITY SERVICE", "Payee")
     assert p.direction_hint == "Debit"
 
 
@@ -174,8 +174,8 @@ def test_dr_thru_chq_internal_transfer_has_no_payee(tail):
 
 
 def test_cheque_transfer_withdrawal():
-    p = P("CAS CHQ XFER WD\nCHEQUE TRANSFER TO\n0033281914633 OF Ms. SONALI\nSAKHARAM GA" + FOOT)
-    assert (p.account, p.name, p.name_role) == ("0033281914633", "SONALI SAKHARAM GA", "Payee")
+    p = P("CAS CHQ XFER WD\nCHEQUE TRANSFER TO\n0030000000002 OF Ms. SNEHA\nRAMESH GA" + FOOT)
+    assert (p.account, p.name, p.name_role) == ("0030000000002", "SNEHA RAMESH GA", "Payee")
 
 
 def test_cheque_transfer_name_on_next_line():

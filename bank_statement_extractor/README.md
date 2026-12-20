@@ -1,21 +1,22 @@
 # Bank Statement Extractor
 
 Turns a bank-statement PDF (scanned/image-only or text) or Excel file into structured transactions:
-Excel workbook + CSV. It is a **file-processing tool only**: no banking API, no Gmail, no credentials,
-nothing is approved or recorded automatically, and the review UI listens on 127.0.0.1 only.
+Excel workbook + CSV. It is a **file-processing library only**: no banking API, no Gmail, no credentials,
+nothing is approved or recorded automatically.
 
-## Install and run
+## Run
 
-**Windows:** install Python 3.10+, then double-click `run_windows.bat`. It creates a `.venv`, installs
-dependencies, offers to install Tesseract OCR (via winget) and opens the review UI at http://127.0.0.1:8765.
-For drag-and-drop extraction use `extract_windows.bat`. `build_exe.bat` builds a `.exe` with PyInstaller
-(must be run on Windows; no .exe is shipped because none could be built on Linux).
+Inside the society app this library powers the **Statement extractor** tab (see `../docs/STATEMENT_EXTRACTOR.md`).
+You can also use it on its own from the command line:
 
-**Linux/macOS:** `./run_linux_mac.sh` (needs `tesseract` installed).
+```bash
+cd bank_statement_extractor
+pip install -r requirements.txt
+python -m statement_extractor extract statement.pdf -o output          # Excel + CSV
+python -m statement_extractor extract statement.pdf --sanitize        # fake names/numbers, safe to share
+```
 
-**CLI:** `python -m statement_extractor extract statement.pdf -o output` ; `python -m statement_extractor serve`
-
-Tesseract is needed for scanned pages. Set `TESSERACT_CMD` if it is not on PATH.
+Scanned pages need Tesseract OCR (`tesseract` on PATH, or set `TESSERACT_CMD`).
 
 ## Output
 Sheets: Extracted Transactions, Review Required (reason + suggestion), Summary, Debug (OCR). CSV is UTF-8 with BOM.
@@ -30,7 +31,7 @@ Status: **Successful** (all checks passed), **Partial** (minor uncertainty, e.g.
 ## Rules worth knowing
 - Salutations (Mr./Ms.) are stripped from names; the original description keeps them.
 - Long codes shared by many rows (e.g. `0099509044300`, `0098…162…`, `0097…162…`) are generic narration codes, not transaction IDs.
-- INB `0010995170996 OF <name>` is the payer's account number -> "Account Identifier", not Transaction ID.
+- INB `0010000000001 OF <name>` is the payer's account number -> "Account Identifier", not Transaction ID.
 - NEFT UTR = the two wrapped halves joined (16-char alphanumeric, or 12 digits for UBIN).
 - `F1501Apri` is read as wing F1, flat 501 (confidence explicit); bare numbers are only "possible".
 - Bank name is inferred only for well-known codes; otherwise the raw code is kept.

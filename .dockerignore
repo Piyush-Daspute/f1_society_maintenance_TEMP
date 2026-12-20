@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+*.pyc
+society.db
+.env
+.env.*
+**/private
+**/output
+tests
+bank_statement_extractor/tests
+*.pdf

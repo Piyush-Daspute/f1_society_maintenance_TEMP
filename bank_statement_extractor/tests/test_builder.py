@@ -1,5 +1,4 @@
 from decimal import Decimal
-import pytest
 from statement_extractor import consistency
 from statement_extractor.models import RawRow
 from statement_extractor.transaction_builder import build_transaction
@@ -47,13 +46,13 @@ def test_date_validation():
 
 
 def test_debit_cheque_uses_column_and_cross_checks_description():
-    t = build_transaction(raw("CAS PRES CHQ\nChq No. 319510 UBI   MANGALAM\nSECURITY SERVICE", debit="21,000.00", cheque="319510"), 1)
+    t = build_transaction(raw("CAS PRES CHQ\nChq No. 319510 UBI   ACME\nSECURITY SERVICE", debit="21,000.00", cheque="319510"), 1)
     assert (t.direction, t.cheque_number, t.cheque_source, t.name_role) == ("Debit", "319510", "column + description", "Payee")
     assert t.status == "Successful"
 
 
 def test_cheque_column_conflict_is_flagged():
-    t = build_transaction(raw("CAS PRES CHQ\nChq No. 319510 UBI   MANGALAM\nSECURITY SERVICE", debit="21,000.00", cheque="319511"), 1)
+    t = build_transaction(raw("CAS PRES CHQ\nChq No. 319510 UBI   ACME\nSECURITY SERVICE", debit="21,000.00", cheque="319511"), 1)
     assert "cheque_conflict" in {i.code for i in t.issues} and t.cheque_number == "319511"
 
 

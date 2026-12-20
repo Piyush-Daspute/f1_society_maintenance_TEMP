@@ -1,15 +1,53 @@
 # Srinidhi Society - Maintenance
 
-One FastAPI service serves the admin UI and API. Local development uses SQLite;
-production uses Supabase PostgreSQL so data survives Vercel deployments.
+A small admin app for a housing society: record maintenance and other payments, email receipts, and turn a bank
+statement into structured transactions and receipts. One FastAPI service serves the UI and the API. Local development
+uses SQLite; production uses Supabase PostgreSQL.
+
+## What is in the app (three tabs)
+
+| Tab | Purpose |
+|---|---|
+| **Maintenance** | Floor-by-floor grid of 28 flats: record a monthly maintenance payment, see dues, interest and advance, email the receipt. |
+| **Other receipts** | Receipts for anything that is not monthly maintenance (parking, repairs, deposits...) with a reason. |
+| **Statement extractor** | Upload a bank statement (scanned PDF, text PDF, Excel), extract sender / type / transaction ID / cheque number, assign each credit to a flat, and send a receipt per transaction. See [docs/STATEMENT_EXTRACTOR.md](docs/STATEMENT_EXTRACTOR.md). |
+
+Settings (receipt sender, rates, test email) are under the gear icon.
+
+## Documentation
+
+| File | Contents |
+|---|---|
+| [docs/STATEMENT_EXTRACTOR.md](docs/STATEMENT_EXTRACTOR.md) | How the extractor tab works and how it extracts |
+| [docs/PRODUCTION.md](docs/PRODUCTION.md) | Moving it into the deployed repo: hosting, Supabase tables, RLS, cut-over, rollback |
+| [docs/supabase_rls.sql](docs/supabase_rls.sql), [docs/supabase_extractor_tables.sql](docs/supabase_extractor_tables.sql) | SQL to run in Supabase |
+| [bank_statement_extractor/README.md](bank_statement_extractor/README.md) | The extraction library and its command line |
+| [bank_statement_extractor/docs/](bank_statement_extractor/docs) | Statement formats found, validation results |
+
+## Project layout
+
+```text
+app/                      FastAPI app (main.py, db.py, ledger.py, payment_service.py, mailer.py, receipt_pdf.py,
+                          extractor_api.py = extractor tab backend, utr.py, static/ = the web pages)
+bank_statement_extractor/ OCR + parsing library, CLI and its tests (imported by app/extractor_api.py)
+tests/                    app tests (database, ledger, receipts, extractor receipt flow)
+api/index.py, vercel.json Vercel entry point;  Dockerfile, render.yaml = Docker hosting (needed for OCR)
+docs/                     documentation and SQL
+```
 
 ## Local run
 
 1. Copy `.env.example` to `.env`.
 2. Set a non-default `ADMIN_PASSWORD` and `SECRET_KEY`.
 3. Leave `DATABASE_URL` empty for local SQLite.
-4. Windows: double-click `start.bat`; macOS/Linux: run `./start.sh`.
-5. Open <http://localhost:8000>.
+4. For scanned PDFs install [Tesseract OCR](https://github.com/tesseract-ocr/tesseract) (on PATH, or set `TESSERACT_CMD`).
+5. Windows: double-click `start.bat`; macOS/Linux: run `./start.sh`.
+6. Open <http://localhost:8000>.
+
+Tests: `pip install -r requirements-dev.txt && pytest -q`, then `cd bank_statement_extractor && pytest -q tests`.
+
+> The Statement extractor needs Tesseract and a long-running server process, so it works locally and on Docker hosts
+> (Render, Railway, Fly) but **not reliably on Vercel serverless**. See [docs/PRODUCTION.md](docs/PRODUCTION.md).
 
 The first startup creates the schema and the default 28-flat seed only when the
 database is empty. The local `society.db` file is ignored by Git.
@@ -135,95 +173,3 @@ change. The current email sender runs as a FastAPI background task; verify the
 receipt email in production because serverless platforms may terminate work
 after a response. If delivery is intermittent, move email delivery to a
 durable queue or a dedicated email function.
-
-### Bank-import schema rollout
-
-The bank-import schema is versioned separately and is not applied during app
-startup. Local development uses SQLite at `society.db` unless `DB_PATH` is set.
-Initialize the existing application first so `flats` and `payments` are present.
-To explicitly apply the migration to local SQLite, run
-`python -m app.bank_import.migrations --apply --sqlite`; the flag ignores
-`DATABASE_URL` so it cannot select Supabase. Migration tests use fresh files or
-a temporary copy of the local database and never overwrite the original.
-
-The migrations add bank-import tables and review metadata without rewriting
-existing transaction descriptions, payment records, approval events, or links.
-PostgreSQL compatibility is maintained in the migration, but has not been
-tested against Supabase. Staging review, backup, deployment, and production
-migration remain separate approval steps.
-
-Scanned/image-only PDF statements are rendered locally with `pypdfium2` and
-processed with Tesseract OCR. Install Tesseract with English language data and
-make `tesseract` available on `PATH`, or set `TESSERACT_CMD` to its executable.
-OCR is column-aware; uncertain dates, amounts, or narration are retained with
-review warnings instead of being inferred. The original narration and raw
-extracted fields are stored separately. Only verified UTRs or cheque identities
-are used for confirmed duplicate checks; matching date/amount/remitter details
-are shown as possible duplicates and require explicit review before approval.
-Existing imported rows are not automatically reprocessed by schema migrations.
-
-### Statement upload
-
-Use the Bank Statement Transactions tab to upload `.xlsx` or text-based `.pdf`
-statements. Legacy `.xls` and scanned/image-only PDFs are not supported in the
-current release. Uploads are size-limited, validated by content, extracted
-locally, and de-duplicated by file hash. Debit rows remain in import diagnostics
-but are not added to the approval queue.
-
-### Bank receipt approval
-
-Imported credits stay pending until an admin selects a flat and classifies the
-payment. Approval records a maintenance payment through the existing ledger
-allocation, or an Other payment with a mandatory comment, using the original
-bank value date and bank-transfer method. The payment and bank-transaction link
-are committed together. Receipt generation and email delivery are separate
-explicit actions. A matching manual payment can be linked by reference without
-creating another payment or resending its receipt.
-
-Run the local test suite with `python -m pip install -r requirements-dev.txt`
-followed by `python -m unittest discover -s tests -v`.
-
-## Application behavior
-
-- **Grid:** every flat for the current month; green = paid, amber = part paid,
-  grey = not paid, and a red badge marks earlier dues.
-- **Monthly collection:** counts only maintenance paid toward the current
-  month's charge, not the full amount of a payment covering multiple months.
-- **Payments:** calculated interest is shown separately and is not included by
-  default. The payment form has an opt-in checkbox to include it; when selected,
-  interest is cleared first, then the oldest unpaid maintenance month. Without
-  it, payments go to the oldest unpaid maintenance month and accrued interest
-  remains calculated and outstanding. Excess becomes advance credit.
-- **Receipts:** maintenance receipts and separate other-payment receipts can
-  be opened as PDFs and emailed over SMTP. Other receipts use the same
-  sequential receipt numbers but do not change maintenance balances.
-- **Billing:** billing starts October 2026 and rates apply from the selected
-  effective month.
-
-## Important production notes
-
-- Never commit `.env`, `DATABASE_URL`, Gmail App Passwords, or `society.db`.
-- Keep a stable `SECRET_KEY`; changing it invalidates existing login tokens.
-- If email delivery is intermittent on Vercel, move it to a durable job queue
-  instead of relying on in-process background tasks.
-
-
-## Statement extractor tab (added on branch `feature/bank-statement-extractor`)
-
-A **Statement extractor** tab sits beside Maintenance / Other receipts / Bank statements. It runs the OCR extractor in
-`bank_statement_extractor/` (see its README) inside the app, behind the normal sign-in.
-
-1. Upload a PDF (scanned or text) or Excel statement and press *Extract transactions*.
-2. For each credit choose the flat in the **Flat** column. *Fill suggested flats* only fills empty choices (from earlier
-   assignments of the same sender, or a flat number found in the description) and sends nothing.
-3. Press **Send receipt** on one transaction. This asks for confirmation, records the payment (method from the payment
-   type, reference = the real transaction ID/cheque number only) and emails the receipt PDF to the flat's saved email.
-   Only *Successful* rows (or rows you ticked "I have checked this row") can be sent; debits cannot.
-4. Safety: a row can produce one receipt only (fingerprint table `extractor_receipts`, also across re-uploads); an
-   existing payment with the same reference blocks a second one; a flat without a saved email blocks the send before
-   anything is recorded. Rows dated before the ledger start (`ledger.START`) must be sent as an "Other" receipt with a reason.
-
-Needs the `tesseract` binary for scanned PDFs (set `TESSERACT_CMD` if needed) and a long-running host: extraction jobs are
-kept in memory, so on serverless hosts (Vercel) the tab will not work reliably; Render or a local run is fine.
-
-Theme: the whole app now uses the extractor's colours; the primary button colour is `--btn` in `app/static/index.html`.

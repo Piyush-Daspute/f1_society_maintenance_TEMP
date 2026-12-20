@@ -1,4 +1,4 @@
-"""Local review screen. Runs on 127.0.0.1 only; nothing is uploaded anywhere or stored after you close it."""
+"""Extractor API (upload, progress, rows, corrections, export). Mounted by the society app under /api/extractor."""
 from __future__ import annotations
 
 import os
@@ -6,18 +6,17 @@ import shutil
 import tempfile
 import threading
 import uuid
-from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import APIRouter, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from .export import write_csv, write_xlsx
 from .pipeline import extract_statement
 from .validation import parse_amount, parse_date
 
-router = APIRouter()          # mounted by the standalone app below, or by a host app under its own prefix
+router = APIRouter()
 JOBS: dict = {}
 
 
@@ -29,14 +28,6 @@ def cleanup_jobs():
     JOBS.clear()
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
-    yield
-    cleanup_jobs()
-
-
-app = FastAPI(title="Bank Statement Extractor", lifespan=lifespan)
-STATIC = Path(__file__).parent / "static"
 EDITABLE = {"post_date", "value_date", "payment_type", "name_role", "sender_name", "sender_uid", "bank_code", "ifsc",
             "account_identifier", "transaction_id", "cheque_number", "direction", "flat_number", "purpose", "remark"}
 
@@ -159,11 +150,3 @@ def export(job_id: str, ext: str):
     (write_xlsx(path, txs, j["result"].meta, j["filename"]) if ext == "xlsx" else write_csv(path, txs))
     return FileResponse(path, filename=f"{stem}.{ext}")
 
-
-app = FastAPI(title="Bank Statement Extractor", lifespan=lifespan)
-app.include_router(router, prefix="/api")
-
-
-@app.get("/", response_class=HTMLResponse)
-def index():
-    return (STATIC / "index.html").read_text(encoding="utf-8")

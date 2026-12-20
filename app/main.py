@@ -73,11 +73,6 @@ def auth(authorization: str = Header(default="")):
     raise HTTPException(401, "Please sign in again")
 
 
-from app.bank_import.routes import router as bank_import_router  # noqa: E402
-
-app.include_router(bank_import_router, dependencies=[Depends(auth)])
-
-
 def conn_dep():
     c = db.connect()
     try:

@@ -52,8 +52,8 @@ def parse_description(raw: str) -> tuple[ParsedFields, str, dict]:
     # generic narration code: never a transaction id (analysed across rows later)
     if narration and k not in ("sweep_dr",):
         p.candidates.append((narration, "narration code"))
-    remark_info = analyze_remark(p.remark, p.uid) if k in ("imps", "upi", "inb") else {}
+    remark_info = analyze_remark(p.remark) if k in ("imps", "upi", "inb") else {}
     if k == "upi" and p.remark:
-        remark_info = analyze_remark(p.remark, p.uid)
+        remark_info = analyze_remark(p.remark)
     p.bank_name = bank_name_for(p.bank_code) if hasattr(p, "bank_name") else ""
     return p, normalized, remark_info

@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import hashlib
 import sys
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 
 from app import ledger
-from app.bank_import.service import find_manual_payment_by_utr
+from app.utr import find_manual_payment_by_utr
 from app.payment_service import (
     payment_rates,
     record_maintenance_payment,

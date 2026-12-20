@@ -5,8 +5,11 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from test_integration import make_xlsx
 from statement_extractor import webapp
-from statement_extractor.webapp import app
+from fastapi import FastAPI
 
+app = FastAPI()
+app.include_router(webapp.router, prefix="/api")
+app.router.add_event_handler("shutdown", webapp.cleanup_jobs)   # the host app registers the same hook
 client = TestClient(app)
 
 
@@ -40,7 +43,6 @@ def test_upload_list_edit_export(tmp_path):
 
 def test_rejects_bad_upload():
     assert client.post("/api/extract", files={"file": ("a.txt", b"x")}).status_code == 400
-    assert client.get("/").status_code == 200
 
 
 def test_shutdown_removes_job_files(tmp_path, monkeypatch):

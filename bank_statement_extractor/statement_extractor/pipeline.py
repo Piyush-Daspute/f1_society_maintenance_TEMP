@@ -6,7 +6,6 @@ import time
 from dataclasses import dataclass, field
 
 from . import consistency, pdf_reader, row_extractor
-from .models import RawRow, Transaction
 from .transaction_builder import build_transaction
 
 
